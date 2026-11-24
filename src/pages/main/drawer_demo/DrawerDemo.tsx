@@ -18,6 +18,7 @@ import LogoutIcon from '@mui/icons-material/Logout';
 import { seguridadRoutes, type SeguridadRoute } from '../../../shared/routes/seguridad.routes';
 import { maestroRoutes } from '../../../shared/routes/maestro.routes';
 import { coreRoutes } from '../../../shared/routes/core.routes';
+import { cursoRoutes } from '../../../shared/routes/curso.routes';
 
 const DRAWER_WIDTH = 220;
 const APPBAR_HEIGHT = 64;
@@ -33,7 +34,7 @@ export default function DrawerDemo({ onLogout }: DrawerDemoProps) {
   const [promises, setPromises] = useState<Map<string, Promise<unknown>>>(new Map());
   const fetchedIds = useRef(new Set<string>());
 
-  const allRoutes = [...seguridadRoutes, ...maestroRoutes, ...coreRoutes];
+  const allRoutes = [...seguridadRoutes, ...maestroRoutes, ...coreRoutes, ...cursoRoutes];
   const activeRoute = allRoutes.find((r) => r.path === location.pathname) ?? null;
 
   // Cargar datos al navegar directamente por URL
@@ -103,6 +104,7 @@ export default function DrawerDemo({ onLogout }: DrawerDemoProps) {
           { label: 'Seguridad', routes: seguridadRoutes },
           { label: 'Maestro',   routes: maestroRoutes   },
           { label: 'Core',      routes: coreRoutes      },
+          { label: 'Curso',     routes: cursoRoutes     },
         ].map((group, gi) => (
           <Box key={group.label}>
             {gi > 0 && <Divider />}
@@ -166,7 +168,7 @@ export default function DrawerDemo({ onLogout }: DrawerDemoProps) {
           height: `calc(100vh - ${APPBAR_HEIGHT}px)`,
         }}
       >
-        {activeRoute && (
+        {activeRoute && !activeRoute.ocultarTitulo && (
           <Typography variant="h6" fontWeight={600} sx={{ mb: 2 }}>
             {activeRoute.label}
           </Typography>

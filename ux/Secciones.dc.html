@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Registrar curso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2648C9}a:hover{color:#1A3497}
+input,select,textarea,button{font:inherit;color:inherit}
+.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:#2D3442}
+.f input,.f select,.f textarea{font-weight:400;font-size:14px;border:1px solid #D5D9E1;border-radius:10px;padding:10px 12px;min-height:44px;box-sizing:border-box;background:#FFFFFF;width:100%}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid #2F5BEA;outline-offset:1px;border-color:#2F5BEA}
+.h{font-weight:400;font-size:12px;color:#5B6270}
+</style>
+</helmet>
+<div style="min-height: 100vh; font-family: Inter, system-ui, sans-serif; color: #14181F; background: #F4F5F7; padding: 32px 40px; box-sizing: border-box">
+  <div style="max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div>
+        <a href="Main.dc.html" style="font-size: 13px; text-decoration: none">← Volver a Cursos</a>
+        <h1 style="margin: 6px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600">Nuevo curso</h1>
+        <p style="margin: 6px 0 0; color: #5B6270; font-size: 14px">Los campos con * son obligatorios · <code style="font-size: 12px; background: #E9EBF0; padding: 2px 6px; border-radius: 4px">POST /api/curso/cursos</code> → 201</p>
+      </div>
+      <div style="display: flex; gap: 12px">
+        <a href="Main.dc.html" style="display: inline-flex; align-items: center; padding: 0 18px; min-height: 44px; border-radius: 10px; border: 1px solid #D5D9E1; background: #FFFFFF; color: #2D3442; text-decoration: none; font-weight: 600; font-size: 14px">Cancelar</a>
+        <button type="button" onClick="{{ guardar }}" style="min-height: 44px; padding: 0 22px; border-radius: 10px; border: 0; background: #2F5BEA; color: #FFFFFF; font-weight: 600; font-size: 14px; cursor: pointer">Guardar curso</button>
+      </div>
+    </header>
+
+    <sc-if value="{{ hayError }}" hint-placeholder-val="{{ false }}">
+      <div role="alert" style="display: flex; gap: 12px; align-items: flex-start; background: #FDECEA; border: 1px solid #F3B9B3; color: #7A1F17; border-radius: 12px; padding: 14px 16px; font-size: 14px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+        <div><strong>{{ errTitle }}</strong> · {{ errDetail }}</div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ ok }}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: #E3F4EA; border: 1px solid #A8D9BC; color: #134A2A; border-radius: 12px; padding: 14px 16px; font-size: 14px">
+        <span><strong>201 · Curso registrado.</strong> Se vuelve a llamar a <code>/listar</code> para refrescar la tabla.</span>
+        <a href="Main.dc.html" style="font-weight: 600">Ir al listado</a>
+      </div>
+    </sc-if>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+          <div>
+            <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">1. Clasificación</h2>
+            <p class="h" style="margin: 4px 0 0">Combos cargados al abrir el formulario desde <code>/combo</code> (solo activos).</p>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+            <label class="f">Categoría *
+              <select value="{{ cat }}" onChange="{{ onCat }}"><option value="">Selecciona…</option><option>BIM</option><option>Dibujo técnico</option><option>Sostenibilidad</option><option>Visualización</option></select>
+              <span class="h">GET /categorias/combo</span>
+            </label>
+            <label class="f">Nivel *
+              <select value="{{ niv }}" onChange="{{ onNiv }}"><option value="">Selecciona…</option><option>Básico</option><option>Intermedio</option><option>Avanzado</option></select>
+              <span class="h">GET /niveles-curso/combo</span>
+            </label>
+            <label class="f">Instructor *
+              <select value="{{ ins }}" onChange="{{ onIns }}"><option value="">Selecciona…</option><option>Andrés Salas Ríos</option><option>Lucía Ramos Vega</option></select>
+              <span class="h">GET /instructores/combo</span>
+            </label>
+          </div>
+          <div style="font-size: 12px; color: #8A4B00; background: #FDF6EC; border: 1px dashed #E8C38F; border-radius: 8px; padding: 10px 12px">Al editar: si el instructor actual fue desactivado se muestra como “Carla Núñez Paz (inactivo)” y hay que elegir uno activo antes de guardar.</div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">2. Información del curso</h2>
+          <label class="f">Título *
+            <input type="text" value="{{ titulo }}" onChange="{{ onTitulo }}" placeholder="Ej. Revit para proyectos residenciales" maxlength="100">
+            <span class="h" style="display: flex; justify-content: space-between"><span>Único, sin distinguir mayúsculas (409 si se repite)</span><span>{{ tituloLen }}/100</span></span>
+          </label>
+          <label class="f">Slug *
+            <div style="display: flex; align-items: stretch; border: 1px solid #D5D9E1; border-radius: 10px; overflow: hidden">
+              <span style="display: flex; align-items: center; padding: 0 12px; background: #F4F5F7; color: #5B6270; font-weight: 400; font-size: 13px; border-right: 1px solid #D5D9E1">micky.pe/cursos/</span>
+              <input type="text" value="{{ slug }}" onChange="{{ onSlug }}" maxlength="250" style="border: 0; border-radius: 0; font-family: ui-monospace, monospace; font-size: 13px">
+            </div>
+            <span class="h">{{ slugHint }}</span>
+          </label>
+          <label class="f">Descripción corta
+            <input type="text" value="{{ corta }}" onChange="{{ onCorta }}" maxlength="300" placeholder="Una línea que se verá en la tarjeta del curso">
+            <span class="h" style="text-align: right">{{ cortaLen }}/300</span>
+          </label>
+          <label class="f">Descripción
+            <textarea rows="6" placeholder="Temario, a quién va dirigido, requisitos…" style="resize: vertical; line-height: 1.5"></textarea>
+            <span class="h">Sin límite de longitud · editor de texto enriquecido</span>
+          </label>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">3. Multimedia</h2>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+            <label class="f">URL de imagen de portada
+              <input type="url" placeholder="https://…/portada.jpg" maxlength="500">
+              <span class="h">Opcional · máx. 500</span>
+            </label>
+            <label class="f">URL de video promocional
+              <input type="url" placeholder="https://…/promo.mp4" maxlength="500">
+              <span class="h">Opcional · máx. 500</span>
+            </label>
+          </div>
+        </section>
+      </div>
+
+      <aside style="flex: 1 1 320px; max-width: 400px; display: flex; flex-direction: column; gap: 20px">
+        <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+          <h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">4. Publicación</h2>
+          <label class="f">Duración total (minutos) *
+            <input type="number" min="0" value="{{ dur }}" onChange="{{ onDur }}">
+            <span class="h">≥ 0 · equivale a {{ durTxt }}</span>
+          </label>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+            <div><div style="font-size: 14px; font-weight: 600">Publicado</div><div class="h">Visible para los alumnos</div></div>
+            <button type="button" role="switch" aria-checked="{{ pub }}" aria-label="Publicado" onClick="{{ togPub }}" style="width: 52px; height: 30px; border-radius: 999px; border: 0; padding: 3px; cursor: pointer; background: {{ pubBg }}; display: flex; justify-content: {{ pubJust }}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; display: block"></span></button>
+          </div>
+          <div style="font-size: 12px; color: #5B6270; background: #F4F5F7; border-radius: 8px; padding: 10px 12px">Fecha de publicación: <strong style="color: #2D3442">{{ fechaPub }}</strong><br>La fija el backend al publicar; solo lectura.</div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #EDEFF3; padding-top: 16px">
+            <div><div style="font-size: 14px; font-weight: 600">Activo</div><div class="h">Inactivo = desaparece del listado</div></div>
+            <button type="button" role="switch" aria-checked="{{ act }}" aria-label="Activo" onClick="{{ togAct }}" style="width: 52px; height: 30px; border-radius: 999px; border: 0; padding: 3px; cursor: pointer; background: {{ actBg }}; display: flex; justify-content: {{ actJust }}"><span style="width: 24px; height: 24px; border-radius: 50%; background: #FFFFFF; display: block"></span></button>
+          </div>
+        </section>
+
+        <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 14px; overflow: hidden">
+          <div aria-hidden="true" style="height: 150px; background: #C9D6F5; display: flex; align-items: center; justify-content: center; color: #3E4F86; font-size: 13px">Vista previa de portada</div>
+          <div style="padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+            <div style="display: flex; gap: 6px; flex-wrap: wrap">
+              <span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #EEF1F6; color: #2D3442">{{ catTxt }}</span>
+              <span style="font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #EEF1F6; color: #2D3442">{{ nivTxt }}</span>
+            </div>
+            <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 17px">{{ tituloTxt }}</div>
+            <div style="font-size: 13px; color: #5B6270">{{ cortaTxt }}</div>
+            <div style="font-size: 12px; color: #5B6270; margin-top: 4px">{{ insTxt }} · {{ durTxt }}</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1400}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { cat: '', niv: '', ins: '', titulo: '', slug: '', slugTocado: false, corta: '', dur: 0, pub: false, act: true, err: null, ok: false };
+  }
+  slugify(t) {
+    return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  guardar() {
+    const s = this.state;
+    const fail = (title, detail) => this.setState({ err: { title, detail }, ok: false });
+    if (!s.cat) return fail('400 · Datos inválidos', 'La categoría es obligatoria.');
+    if (!s.niv) return fail('400 · Datos inválidos', 'El nivel de curso es obligatorio.');
+    if (!s.ins) return fail('400 · Datos inválidos', 'El instructor es obligatorio.');
+    if (!s.titulo.trim()) return fail('400 · Datos inválidos', 'El título es obligatorio.');
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.slug)) return fail('400 · Datos inválidos', 'El slug solo admite minúsculas, números y guiones simples.');
+    if (s.titulo.trim().toLowerCase() === 'revit desde cero') return fail('409 · Registro duplicado', 'Ya existe un curso con el título “Revit desde cero”.');
+    this.setState({ err: null, ok: true });
+  }
+  renderVals() {
+    const s = this.state;
+    const h = Math.floor((Number(s.dur) || 0) / 60), m = (Number(s.dur) || 0) % 60;
+    const durTxt = h ? (m ? h + ' h ' + m + ' min' : h + ' h') : m + ' min';
+    const slugOk = !s.slug || /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s.slug);
+    return {
+      ...s,
+      hayError: !!s.err, errTitle: s.err ? s.err.title : '', errDetail: s.err ? s.err.detail : '',
+      onCat: (e) => this.setState({ cat: e.target.value }),
+      onNiv: (e) => this.setState({ niv: e.target.value }),
+      onIns: (e) => this.setState({ ins: e.target.value }),
+      onTitulo: (e) => { const v = e.target.value; this.setState(s.slugTocado ? { titulo: v } : { titulo: v, slug: this.slugify(v) }); },
+      onSlug: (e) => this.setState({ slug: e.target.value.toLowerCase(), slugTocado: true }),
+      onCorta: (e) => this.setState({ corta: e.target.value }),
+      onDur: (e) => this.setState({ dur: e.target.value }),
+      togPub: () => this.setState({ pub: !s.pub }),
+      togAct: () => this.setState({ act: !s.act }),
+      guardar: () => this.guardar(),
+      tituloLen: s.titulo.length, cortaLen: s.corta.length,
+      slugHint: slugOk ? (s.slugTocado ? 'Editado a mano · formato a-z, 0-9 y guiones' : 'Se sugiere automáticamente desde el título; puedes editarlo') : 'Formato inválido: usa minúsculas, números y guiones simples',
+      durTxt,
+      pubBg: s.pub ? '#2F5BEA' : '#C4C9D3', pubJust: s.pub ? 'flex-end' : 'flex-start',
+      actBg: s.act ? '#1C8A4E' : '#C4C9D3', actJust: s.act ? 'flex-end' : 'flex-start',
+      fechaPub: s.pub ? 'se asigna al guardar' : '— (borrador)',
+      catTxt: s.cat || 'Categoría', nivTxt: s.niv || 'Nivel',
+      tituloTxt: s.titulo || 'Título del curso', cortaTxt: s.corta || 'Descripción corta del curso',
+      insTxt: s.ins || 'Instructor'
+    };
+  }
+}
+</script>
+</body>
+</html>

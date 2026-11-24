@@ -50,6 +50,8 @@ export interface SeguridadRoute {
   icon:    ReactNode;
   fetcher: () => Promise<unknown>;
   render:  (promise: Promise<unknown>) => ReactNode;
+  /** La pantalla dibuja su propio encabezado: no mostrar el título del drawer. */
+  ocultarTitulo?: boolean;
 }
 
 export const seguridadRoutes: SeguridadRoute[] = [

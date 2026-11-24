@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Listado de cursos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F4F5F7}
+a{color:#2648C9}a:hover{color:#1A3497}
+input,select,button{font:inherit}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #14181F; background: #F4F5F7">
+  <nav aria-label="Maestros" style="flex: 1 1 240px; max-width: 260px; background: #14181F; color: #E7E9EE; padding: 28px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+    <div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px; color: #FFFFFF; padding: 0 12px 24px">micky<span style="color: #7C9BFF">.</span></div>
+    <div style="font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #A3A9B6; padding: 8px 12px">Maestros · Curso</div>
+    <a href="#" style="color: #D3D7DF; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 14px">Niveles de curso</a>
+    <a href="#" style="color: #D3D7DF; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 14px">Categorías</a>
+    <a href="#" style="color: #D3D7DF; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 14px">Instructores</a>
+    <a href="#" aria-current="page" style="color: #FFFFFF; text-decoration: none; padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600; background: #2A3140">Cursos</a>
+    <a href="Secciones.dc.html" style="color: #D3D7DF; text-decoration: none; padding: 10px 12px 10px 28px; border-radius: 8px; font-size: 13px">↳ Secciones</a>
+  </nav>
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div>
+        <div style="font-size: 13px; color: #5B6270">Maestros / Curso</div>
+        <h1 style="margin: 4px 0 0; font-family: 'Space Grotesk', sans-serif; font-size: 34px; font-weight: 600">Cursos</h1>
+        <p style="margin: 6px 0 0; color: #5B6270; font-size: 14px">Solo se listan cursos activos · <code style="font-size: 12px; background: #E9EBF0; padding: 2px 6px; border-radius: 4px">GET /api/curso/cursos/listar</code></p>
+      </div>
+      <a href="CursoForm.dc.html" style="display: inline-flex; align-items: center; gap: 8px; background: #2F5BEA; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 14px; padding: 12px 18px; border-radius: 10px; min-height: 44px; box-sizing: border-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Nuevo curso
+      </a>
+    </header>
+
+    <section aria-label="Resumen" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px">
+      <sc-for list="{{ stats }}" as="s" hint-placeholder-count="4">
+        <div style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 12px; padding: 16px 18px">
+          <div style="font-size: 12px; color: #5B6270">{{ s.label }}</div>
+          <div style="font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; margin-top: 4px">{{ s.value }}</div>
+        </div>
+      </sc-for>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E3E6EC; border-radius: 14px; overflow: hidden">
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; border-bottom: 1px solid #E3E6EC; align-items: center">
+        <label style="flex: 1 1 260px; display: flex; align-items: center; gap: 8px; border: 1px solid #D5D9E1; border-radius: 10px; padding: 0 12px; min-height: 44px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5B6270" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span style="position: absolute; left: -9999px">Buscar</span>
+          <input type="search" placeholder="Buscar por título o slug" value="{{ q }}" onChange="{{ onSearch }}" style="border: 0; outline: none; flex: 1; font-size: 14px; background: transparent">
+        </label>
+        <label style="display: flex; flex-direction: column; font-size: 11px; color: #5B6270">Categoría
+          <select style="margin-top: 2px; min-height: 36px; border: 1px solid #D5D9E1; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #FFFFFF"><option>Todas</option><option>BIM</option><option>Dibujo técnico</option><option>Sostenibilidad</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; font-size: 11px; color: #5B6270">Nivel
+          <select style="margin-top: 2px; min-height: 36px; border: 1px solid #D5D9E1; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #FFFFFF"><option>Todos</option><option>Básico</option><option>Intermedio</option><option>Avanzado</option></select>
+        </label>
+        <label style="display: flex; flex-direction: column; font-size: 11px; color: #5B6270">Estado
+          <select style="margin-top: 2px; min-height: 36px; border: 1px solid #D5D9E1; border-radius: 8px; padding: 0 10px; font-size: 13px; background: #FFFFFF"><option>Todos</option><option>Publicado</option><option>Borrador</option></select>
+        </label>
+      </div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 980px">
+          <thead>
+            <tr style="text-align: left; color: #5B6270; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; background: #FAFBFC">
+              <th style="padding: 12px 16px; font-weight: 600">Curso</th>
+              <th style="padding: 12px 16px; font-weight: 600">Categoría</th>
+              <th style="padding: 12px 16px; font-weight: 600">Nivel</th>
+              <th style="padding: 12px 16px; font-weight: 600">Instructor</th>
+              <th style="padding: 12px 16px; font-weight: 600">Duración</th>
+              <th style="padding: 12px 16px; font-weight: 600">Estado</th>
+              <th style="padding: 12px 16px; font-weight: 600; text-align: right">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+              <tr style="border-top: 1px solid #EDEFF3">
+                <td style="padding: 14px 16px">
+                  <div style="display: flex; gap: 12px; align-items: center">
+                    <div aria-hidden="true" style="width: 56px; height: 40px; border-radius: 6px; background: {{ r.thumb }}; flex: none"></div>
+                    <div style="min-width: 0">
+                      <div style="font-weight: 600">{{ r.titulo }}</div>
+                      <div style="font-size: 12px; color: #5B6270; font-family: ui-monospace, monospace">/{{ r.slug }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td style="padding: 14px 16px">{{ r.categoria }}</td>
+                <td style="padding: 14px 16px"><span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #EEF1F6; color: #2D3442">{{ r.nivel }}</span></td>
+                <td style="padding: 14px 16px">
+                  <sc-if value="{{ r.instInactivo }}" hint-placeholder-val="{{ false }}">
+                    <span style="color: #9A4A00">{{ r.instructor }} <span style="font-size: 12px">(inactivo)</span></span>
+                  </sc-if>
+                  <sc-if value="{{ r.instActivo }}" hint-placeholder-val="{{ true }}">{{ r.instructor }}</sc-if>
+                </td>
+                <td style="padding: 14px 16px; color: #2D3442">{{ r.duracion }}</td>
+                <td style="padding: 14px 16px">
+                  <sc-if value="{{ r.publicado }}" hint-placeholder-val="{{ true }}">
+                    <div><span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #E3F4EA; color: #1C6B3D">● Publicado</span></div>
+                    <div style="font-size: 11px; color: #5B6270; margin-top: 4px">{{ r.fecha }}</div>
+                  </sc-if>
+                  <sc-if value="{{ r.borrador }}" hint-placeholder-val="{{ false }}">
+                    <span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #FDF1E3; color: #8A4B00">○ Borrador</span>
+                  </sc-if>
+                </td>
+                <td style="padding: 14px 16px; text-align: right; white-space: nowrap">
+                  <a href="CursoForm.dc.html" style="font-size: 13px; font-weight: 600; margin-left: 12px">Editar</a>
+                  <a href="Secciones.dc.html" style="font-size: 13px; font-weight: 600; margin-left: 12px">Secciones</a>
+                  <button type="button" onClick="{{ r.desactivar }}" style="font-size: 13px; font-weight: 600; margin-left: 12px; background: none; border: 0; color: #B3261E; cursor: pointer; padding: 0">Desactivar</button>
+                </td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 14px 16px; border-top: 1px solid #E3E6EC; font-size: 13px; color: #5B6270">
+        <span>{{ count }} cursos activos · los nombres se cruzan con <code>/categorias/combo</code>, <code>/niveles-curso/combo</code> e <code>/instructores/combo</code></span>
+        <span>“Desactivar” = <code>PUT ?id=</code> con <code>activo: false</code></span>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":980}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { q: '', hidden: {} }; }
+  renderVals() {
+    const base = [
+      { id: 1, titulo: 'AutoCAD 2D para arquitectos', slug: 'autocad-2d-para-arquitectos', categoria: 'Dibujo técnico', nivel: 'Básico', instructor: 'Lucía Ramos Vega', duracion: '12 h 30 min', publicado: true, fecha: 'Publicado 20/11/2026', thumb: '#C9D6F5' },
+      { id: 2, titulo: 'Diseño bioclimático', slug: 'diseno-bioclimatico', categoria: 'Sostenibilidad', nivel: 'Intermedio', instructor: 'Andrés Salas Ríos', duracion: '8 h', publicado: true, fecha: 'Publicado 14/11/2026', thumb: '#CFE8D8' },
+      { id: 3, titulo: 'Modelado BIM avanzado', slug: 'modelado-bim-avanzado', categoria: 'BIM', nivel: 'Avanzado', instructor: 'Carla Núñez Paz', duracion: '20 h', publicado: false, thumb: '#F3DCC4', inact: true },
+      { id: 4, titulo: 'Revit desde cero', slug: 'revit-desde-cero', categoria: 'BIM', nivel: 'Básico', instructor: 'Lucía Ramos Vega', duracion: '10 h', publicado: true, fecha: 'Publicado 02/11/2026', thumb: '#D9D3F2' },
+      { id: 5, titulo: 'SketchUp para interiorismo', slug: 'sketchup-para-interiorismo', categoria: 'Visualización', nivel: 'Intermedio', instructor: 'Andrés Salas Ríos', duracion: '6 h 45 min', publicado: false, thumb: '#F2D3DB' }
+    ];
+    const q = this.state.q.trim().toLowerCase();
+    const rows = base
+      .filter((r) => !this.state.hidden[r.id])
+      .filter((r) => !q || r.titulo.toLowerCase().includes(q) || r.slug.includes(q))
+      .map((r) => ({ ...r, borrador: !r.publicado, instInactivo: !!r.inact, instActivo: !r.inact,
+        desactivar: () => this.setState({ hidden: { ...this.state.hidden, [r.id]: true } }) }));
+    const visibles = base.filter((r) => !this.state.hidden[r.id]);
+    return {
+      q: this.state.q,
+      onSearch: (e) => this.setState({ q: e.target.value }),
+      rows,
+      count: visibles.length,
+      stats: [
+        { label: 'Cursos activos', value: String(visibles.length) },
+        { label: 'Publicados', value: String(visibles.filter((r) => r.publicado).length) },
+        { label: 'Borradores', value: String(visibles.filter((r) => !r.publicado).length) },
+        { label: 'Horas de contenido', value: '57 h' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
