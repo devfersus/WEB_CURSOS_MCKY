@@ -1,6 +1,6 @@
 import { getUsuarioAll } from '../../Seguridad/Usuario/api/getUsuarios.action';
-import type { IInstructor, ICursosData } from '../interface/ICurso.interface';
-import { categoriaCursoApi, cursoApi, instructorApi, nivelCursoApi } from './CursoApi';
+import type { ICursosData, IDetallesCompraData, IInstructor } from '../interface/ICurso.interface';
+import { categoriaCursoApi, cursoApi, detalleCompraApi, instructorApi, nivelCursoApi } from './CursoApi';
 
 export const getNivelesCursoAll = () => nivelCursoApi.listar();
 export const getCategoriasCursoAll = () => categoriaCursoApi.listar();
@@ -48,4 +48,23 @@ export const getInstructoresData = async (): Promise<IInstructoresData> => {
             activo: u.activo,
         })),
     };
+};
+
+/** El backend no garantiza orden: primero las suscripciones que inician más tarde, sin fecha al final. */
+export const getDetallesCompraData = async (): Promise<IDetallesCompraData> => {
+    const [detalles, usuarios, cursos] = await Promise.all([
+        detalleCompraApi.listar(),
+        detalleCompraApi.comboUsuarios(),
+        detalleCompraApi.comboCursos(),
+    ]);
+    detalles.sort((a, b) =>
+        (b.inicioFechaSub ?? '').localeCompare(a.inicioFechaSub ?? '') ||
+        a.idCursoDetalleCompra.localeCompare(b.idCursoDetalleCompra));
+    return { detalles, usuarios, cursos };
+};
+
+/** PUT reemplaza todo el registro: se lee completo y solo se cambia `activo`. */
+export const cambiarActivoDetalleCompra = async (id: string, activo: boolean) => {
+    const detalle = await detalleCompraApi.obtener(id);
+    await detalleCompraApi.actualizar(id, { ...detalle, activo });
 };

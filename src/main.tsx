@@ -25,7 +25,7 @@ function App() {
           path="/login"
           element={
             isAuthenticated
-              ? <Navigate to="/modulo" replace />
+              ? <Navigate to="/" replace />
               : <LoginPage onLoginSuccess={() => setIsAuthenticated(true)} />
           }
         />

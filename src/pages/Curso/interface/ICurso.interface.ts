@@ -104,3 +104,35 @@ export interface ISeccionBody {
 export interface ISeccion extends ISeccionBody {
     idSeccion: string;
 }
+
+// ── Detalle de compra de curso ───────────────────────────────────────────────
+/** Body de POST/PUT y respuesta de GET ?id= (no trae el id). Fechas sin zona: "YYYY-MM-DDTHH:mm:ss". */
+export interface ICursoDetalleCompraBody {
+    idUsuarioCompra     : string;
+    accesoTodosCurso    : boolean | null;
+    accesoTodosSecciones: boolean | null;
+    listaCursoSecciones : string | null;
+    inicioFechaSub      : string | null;
+    finFechaSub         : string | null;
+    activo              : boolean | null;
+}
+/** Ítem de `/listar`: incluye activos, inactivos y sin definir. */
+export interface ICursoDetalleCompra extends ICursoDetalleCompraBody {
+    idCursoDetalleCompra: string;
+}
+/** `listaCursoSecciones` guarda un JSON con un arreglo de estos ítems. */
+export interface ISeleccionCurso {
+    idCurso       : string;
+    todasSecciones: boolean;
+    secciones     : string[];
+}
+/** `/combo-cursos`: cursos activos con sus secciones activas. */
+export interface ICursoSeccionesCombo extends IComboItem {
+    secciones: IComboItem[];
+}
+/** Datos que la pantalla necesita al abrir: listado + combos. */
+export interface IDetallesCompraData {
+    detalles: ICursoDetalleCompra[];
+    usuarios: IComboItem[];
+    cursos  : ICursoSeccionesCombo[];
+}

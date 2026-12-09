@@ -4,7 +4,7 @@ import Alert from '@mui/material/Alert';
 import type { ICurso, ICursosData } from '../interface/ICurso.interface';
 import { desactivarCurso, getCursosData } from '../api/curso.actions';
 import { mensajeError } from '../utils/cursoUtils';
-import { ConfirmarDesactivar } from '../components/CursoUi';
+import { ConfirmarDialog } from '../../../shared/ui/ui';
 import { CursoList } from './Pages/CursoList';
 import { CursoForm } from './Pages/CursoForm';
 import { CursoSecciones } from './Pages/CursoSecciones';
@@ -33,7 +33,7 @@ const Cursos = ({ getCursos }: Props) => {
         }
     };
 
-    const volverALista = async () => {
+    const irAListado = async () => {
         setVista({ tipo: 'lista' });
         await recargar();
     };
@@ -54,41 +54,39 @@ const Cursos = ({ getCursos }: Props) => {
                 <CursoForm
                     key={vista.id ?? 'nuevo'}
                     idCurso={vista.id}
-                    onCancelar={volverALista}
-                    onGuardado={async (texto) => { setAviso({ tipo: 'success', texto }); await volverALista(); }}
+                    onListado={irAListado}
                     onSecciones={(id) => setVista({ tipo: 'secciones', id })}
                 />
             )}
 
             {vista.tipo === 'secciones' && (
                 <CursoSecciones
+                    key={vista.id}
                     idCurso={vista.id}
                     categorias={data.categorias}
                     niveles={data.niveles}
                     instructores={data.instructores}
-                    onVolver={volverALista}
+                    onListado={irAListado}
                     onDatos={() => setVista({ tipo: 'form', id: vista.id })}
                 />
             )}
 
-            <ConfirmarDesactivar
+            <ConfirmarDialog
                 abierto={aDesactivar !== null}
-                nombre={aDesactivar?.titulo ?? ''}
+                titulo={`¿Desactivar “${aDesactivar?.titulo ?? ''}”?`}
+                mensaje="Dejará de aparecer en el listado y para los alumnos. Puedes reactivarlo más adelante desde su ficha."
                 onCerrar={() => setADesactivar(null)}
                 onConfirmar={async () => {
+                    const titulo = aDesactivar!.titulo;
                     await desactivarCurso(aDesactivar!.idCurso);
                     await recargar();
-                    setAviso({ tipo: 'success', texto: `Curso "${aDesactivar!.titulo}" desactivado.` });
+                    setAviso({ tipo: 'success', texto: `“${titulo}” se desactivó.` });
                 }}
             />
 
-            <Snackbar
-                open={aviso !== null}
-                autoHideDuration={3500}
-                onClose={() => setAviso(null)}
-                anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-            >
-                {aviso ? <Alert severity={aviso.tipo} variant="filled" onClose={() => setAviso(null)}>{aviso.texto}</Alert> : undefined}
+            <Snackbar open={aviso !== null} autoHideDuration={3500} onClose={() => setAviso(null)}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+                {aviso ? <Alert severity={aviso.tipo} onClose={() => setAviso(null)}>{aviso.texto}</Alert> : undefined}
             </Snackbar>
         </>
     );

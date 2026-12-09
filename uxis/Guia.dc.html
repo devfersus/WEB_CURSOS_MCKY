@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Guía UI Micky</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}*{box-sizing:border-box}
+.k{font-size:12px;font-weight:600;color:#6B7280;letter-spacing:0.04em;text-transform:uppercase;margin:0 0 16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:500;border:1px solid transparent;background:none;font-family:inherit;width:150px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1440px; padding: 64px; background: #FFFFFF; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-direction: column; gap: 40px">
+  <header style="border-bottom: 1px solid #E5E7EB; padding-bottom: 24px">
+    <h1 style="margin: 0; font-size: 32px; font-weight: 700">Guía UI · Micky</h1>
+    <p style="margin: 8px 0 0; font-size: 16px; color: #4B5563">Estas reglas aplican a todas las pantallas de mantenimiento. Si algo no está aquí, usa el estilo neutro.</p>
+  </header>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 64px">
+    <div style="display: flex; flex-direction: column; gap: 40px">
+      <section>
+        <h2 class="k">Color: neutros + un solo acento</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 24px">
+          <sc-for list="{{ colores }}" as="c" hint-placeholder-count="10">
+            <div style="display: flex; gap: 12px; align-items: center">
+              <div aria-hidden="true" style="width: 44px; height: 44px; border-radius: 8px; background: {{ c.hex }}; border: 1px solid #E5E7EB; flex: none"></div>
+              <div><div style="font-size: 14px; font-weight: 500">{{ c.nombre }} <span style="font-weight: 400; color: #6B7280; font-family: ui-monospace, monospace; font-size: 12px">{{ c.hex }}</span></div><div style="font-size: 12px; color: #6B7280">{{ c.uso }}</div></div>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="k">Tipografía: solo Inter, 6 tamaños</h2>
+        <div style="display: flex; flex-direction: column">
+          <div style="display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid #F0F1F3"><span style="width: 140px; font-size: 12px; color: #6B7280; flex: none">24 / 600</span><span style="font-size: 24px; font-weight: 600">Título de página</span></div>
+          <div style="display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid #F0F1F3"><span style="width: 140px; font-size: 12px; color: #6B7280; flex: none">18 / 600</span><span style="font-size: 18px; font-weight: 600">Título de diálogo</span></div>
+          <div style="display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid #F0F1F3"><span style="width: 140px; font-size: 12px; color: #6B7280; flex: none">16 / 600</span><span style="font-size: 16px; font-weight: 600">Título de tarjeta</span></div>
+          <div style="display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid #F0F1F3"><span style="width: 140px; font-size: 12px; color: #6B7280; flex: none">14 / 500</span><span style="font-size: 14px; font-weight: 500">Etiquetas, botones, menú</span></div>
+          <div style="display: flex; align-items: baseline; gap: 24px; padding: 10px 0; border-bottom: 1px solid #F0F1F3"><span style="width: 140px; font-size: 12px; color: #6B7280; flex: none">14 / 400</span><span style="font-size: 14px">Texto, celdas de tabla, campos</span></div>
+          <div style="display: flex; align-items: baseline; gap: 24px; padding: 10px 0"><span style="width: 140px; font-size: 12px; color: #6B7280; flex: none">12 / 400</span><span style="font-size: 12px; color: #6B7280">Ayudas, contadores, fechas</span></div>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 40px">
+      <section>
+        <h2 class="k">Botones: jerarquía de 4 niveles</h2>
+        <div style="display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 20px"><span class="btn" style="background: #2563EB; color: #FFFFFF">Guardar curso</span><span style="font-size: 14px; color: #374151"><strong style="font-weight: 600">Principal</strong> — una sola por pantalla: la acción que el usuario vino a hacer.</span></div>
+          <div style="display: flex; align-items: center; gap: 20px"><span class="btn" style="background: #FFFFFF; border-color: #D1D5DB">Cancelar</span><span style="font-size: 14px; color: #374151"><strong style="font-weight: 600">Secundario</strong> — alternativas: cancelar, quitar filtros.</span></div>
+          <div style="display: flex; align-items: center; gap: 20px"><span class="btn" style="color: #374151; background: #F3F4F6">Editar</span><span style="font-size: 14px; color: #374151"><strong style="font-weight: 600">Terciario</strong> — acciones por fila. Sin fondo hasta pasar el cursor.</span></div>
+          <div style="display: flex; align-items: center; gap: 20px"><span class="btn" style="background: #B91C1C; color: #FFFFFF">Desactivar</span><span style="font-size: 14px; color: #374151"><strong style="font-weight: 600">Destructivo</strong> — solo dentro del diálogo de confirmación.</span></div>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; color: #6B7280">Todos miden 44 px de alto, radio 8 px, texto 14/500. Acciones poco usadas van en el menú ⋯.</p>
+      </section>
+
+      <section>
+        <h2 class="k">Campos de formulario</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Normal<div style="min-height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 12px; font-weight: 400; color: #6B7280">Placeholder</div><span style="font-size: 12px; font-weight: 400; color: #6B7280">Texto de ayuda</span></div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Con foco<div style="min-height: 44px; border: 1px solid #2563EB; outline: 2px solid #2563EB; outline-offset: 1px; border-radius: 8px; padding: 12px; font-weight: 400">Revit avanzado</div><span style="font-size: 12px; font-weight: 400; color: #6B7280">Texto de ayuda</span></div>
+          <div style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Con error<div style="min-height: 44px; border: 1px solid #DC2626; border-radius: 8px; padding: 12px; font-weight: 400"></div><span style="font-size: 12px; font-weight: 500; color: #B91C1C">Escribe el título del curso.</span></div>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; color: #6B7280">Etiqueta siempre arriba. Se marca lo <em>opcional</em>, no lo obligatorio. El error aparece debajo del campo, en palabras simples.</p>
+      </section>
+
+      <section>
+        <h2 class="k">Estados</h2>
+        <div style="display: flex; gap: 32px; font-size: 14px">
+          <span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #16A34A"></span>Publicado</span>
+          <span style="display: inline-flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #9CA3AF"></span>Borrador</span>
+          <span style="color: #4B5563">Lucía Ramos <span style="color: #B45309; font-size: 12px">(inactivo)</span></span>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; color: #6B7280">Un punto + texto. Nada de etiquetas de colores: el color nunca va solo.</p>
+      </section>
+
+      <section>
+        <h2 class="k">Espaciado y forma</h2>
+        <div style="font-size: 14px; color: #374151; line-height: 1.7">Escala de 4 px: <strong style="font-weight: 600">4 · 8 · 12 · 16 · 24 · 32 · 40</strong><br>Tarjetas: padding 24, radio 8, borde #E5E7EB, sin sombra.<br>Entre tarjetas 24 · entre campos 20 · página 32 / 40.</div>
+      </section>
+    </div>
+  </div>
+
+  <section style="background: #F7F8FA; border-radius: 12px; padding: 24px 32px">
+    <h2 class="k" style="margin-bottom: 12px">Reglas para que el usuario no se pierda</h2>
+    <ol style="margin: 0; padding-left: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 40px; font-size: 14px; color: #374151; line-height: 1.5">
+      <li>El menú lateral y la ruta (Cursos / …) son iguales en todas las pantallas.</li>
+      <li>Una acción principal azul por pantalla, siempre en el mismo lugar.</li>
+      <li>El azul es solo para lo que se puede hacer clic o lo que está activo.</li>
+      <li>Desactivar siempre pide confirmación y explica qué pasará.</li>
+      <li>Nada de códigos técnicos ni endpoints en la interfaz.</li>
+      <li>Cada lista vacía dice qué hacer a continuación.</li>
+    </ol>
+  </section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1440}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      colores: [
+        { nombre: 'Texto', hex: '#111827', uso: 'Títulos y texto principal' },
+        { nombre: 'Texto 2', hex: '#4B5563', uso: 'Subtítulos y descripciones' },
+        { nombre: 'Texto 3', hex: '#6B7280', uso: 'Ayudas, cabeceras de tabla' },
+        { nombre: 'Borde', hex: '#E5E7EB', uso: 'Tarjetas y divisores' },
+        { nombre: 'Borde campo', hex: '#D1D5DB', uso: 'Inputs y botón secundario' },
+        { nombre: 'Fondo', hex: '#F7F8FA', uso: 'Fondo de la aplicación' },
+        { nombre: 'Acento', hex: '#2563EB', uso: 'Botón principal, enlaces, foco, activo' },
+        { nombre: 'Éxito', hex: '#16A34A', uso: 'Punto de “Publicado”' },
+        { nombre: 'Error', hex: '#B91C1C', uso: 'Errores y acción destructiva' },
+        { nombre: 'Aviso', hex: '#B45309', uso: 'Registros “(inactivo)”' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import axios from 'axios';
+export { mensajeError, statusError } from '../../../shared/api/errores';
 
 export const SLUG_REGEX = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -23,7 +23,7 @@ export const formatDuracion = (min: number) => {
 export const formatFecha = (iso: string | null | undefined) => {
     if (!iso) return '';
     const d = new Date(iso);
-    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('es-PE');
+    return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
 /** "" → null y recorta espacios (el backend guarda los opcionales vacíos como null). */
@@ -32,32 +32,10 @@ export const opcional = (v: string | null | undefined) => {
     return t === '' ? null : t;
 };
 
-/**
- * Traduce un error de axios (ProblemDetails) a un mensaje para el usuario.
- * 400 / 409 → `detail` del backend; 404 → no existe; 5xx → mensaje genérico.
- */
-export const mensajeError = (error: unknown, generico = 'Ocurrió un error inesperado. Inténtalo nuevamente.') => {
-    if (!axios.isAxiosError(error)) return generico;
-    const status = error.response?.status;
-    const data = error.response?.data as
-        | { detail?: string; title?: string; errors?: Record<string, string[]> }
-        | undefined;
+/** Siguiente número de orden disponible. */
+export const siguienteOrden = (lista: { orden: number }[]) => lista.reduce((m, x) => Math.max(m, x.orden), 0) + 1;
 
-    if (!status) return 'No se pudo conectar con el servidor.';
-    if (status >= 500) return generico;
-    if (data?.detail) return data.detail;
-    if (data?.errors) {
-        const primero = Object.values(data.errors).flat()[0];
-        if (primero) return primero;
-    }
-    if (status === 404) return 'El registro no existe o fue eliminado.';
-    return data?.title ?? generico;
-};
+/** Errores de validación por campo: { campo: mensaje }. */
+export type ErroresCampo<K extends string> = Partial<Record<K, string>>;
 
-/** Color de relleno para la miniatura cuando el curso no tiene imagen. */
-const THUMBS = ['#C9D6F5', '#CFE8D8', '#F3DCC4', '#D9D3F2', '#F2D3DB', '#D3ECF2'];
-export const colorThumb = (semilla: string) => {
-    let h = 0;
-    for (const c of semilla) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-    return THUMBS[h % THUMBS.length];
-};
+export const contarErrores = (e: Record<string, string | undefined>) => Object.values(e).filter(Boolean).length;

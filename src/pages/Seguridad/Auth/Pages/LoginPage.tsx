@@ -2,17 +2,14 @@ import { useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Card from '@mui/material/Card';
-import CardContent from '@mui/material/CardContent';
+import Paper from '@mui/material/Paper';
 import CircularProgress from '@mui/material/CircularProgress';
-import Divider from '@mui/material/Divider';
-import InputAdornment from '@mui/material/InputAdornment';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import EmailIcon from '@mui/icons-material/Email';
-import LockIcon from '@mui/icons-material/Lock';
 import type { ILoginCredentials } from '../interface/IAuth.interface';
 import { useAuth } from '../hooks/useAuth';
+import { CampoTexto } from '../../../../shared/ui/ui';
+import { tokens } from '../../../../shared/theme/theme';
+import logoCompleto from '../../../../assets/logo-tio-micky-completo.png';
 
 interface Props {
   onLoginSuccess: () => void;
@@ -34,102 +31,41 @@ export const LoginPage = ({ onLoginSuccess }: Props) => {
   };
 
   return (
-    <Box
-      sx={{
-        position: 'relative',
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%)',
-      }}
-    >
-      {/* Card de login */}
-      <Card
-        sx={{
-          position: 'relative',
-          zIndex: 1,
-          width: 420,
-          bgcolor: 'rgba(255,255,255,0.96)',
-          backdropFilter: 'blur(8px)',
-          borderRadius: 3,
-          boxShadow: '0 24px 64px rgba(0,0,0,0.45)',
-        }}
-      >
-        <CardContent sx={{ p: 5 }}>
-          <Typography
-            variant="h5"
-            fontWeight={700}
-            color="primary"
-            align="center"
-            sx={{ letterSpacing: '0.06em', mb: 0.5 }}
-          >
-            INVENTARIO
-          </Typography>
+    <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: tokens.bg, p: 3 }}>
+      <Paper variant="outlined" sx={{ width: '100%', maxWidth: 400, p: { xs: 3, sm: 4 } }}>
+        <Box component="img" src={logoCompleto} alt="El Tío Micky" sx={{ display: 'block', width: 160, height: 160, mx: 'auto', mt: -1 }} />
+        <Typography component="h1" variant="h1" sx={{ mt: 2 }}>Inicia sesión</Typography>
+        <Typography variant="body2" sx={{ color: tokens.text2, mt: 0.5 }}>
+          Ingresa con tu correo y contraseña para continuar.
+        </Typography>
 
-          <Divider sx={{ my: 2 }} />
+        <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 3 }}>
+          <CampoTexto
+            label="Correo electrónico"
+            type="email"
+            autoComplete="email"
+            placeholder="nombre@empresa.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            autoFocus
+          />
+          <CampoTexto
+            label="Contraseña"
+            type="password"
+            autoComplete="current-password"
+            value={contraseña}
+            onChange={(e) => setContraseña(e.target.value)}
+            required
+          />
 
-          <Typography variant="body2" color="text.secondary" align="center" sx={{ mb: 3 }}>
-            Ingrese sus credenciales para continuar
-          </Typography>
+          {error && <Alert severity="error">{error}</Alert>}
 
-          <Box
-            component="form"
-            onSubmit={handleSubmit}
-            sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}
-          >
-            <TextField
-              label="Email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              fullWidth
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <EmailIcon fontSize="small" color="action" />
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-
-            <TextField
-              label="Contraseña"
-              type="password"
-              value={contraseña}
-              onChange={(e) => setContraseña(e.target.value)}
-              required
-              fullWidth
-              slotProps={{
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <LockIcon fontSize="small" color="action" />
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-
-            {error && <Alert severity="error">{error}</Alert>}
-
-            <Button
-              type="submit"
-              variant="contained"
-              fullWidth
-              disabled={isLoading}
-              sx={{ mt: 1, py: 1.4, fontWeight: 600, fontSize: '0.95rem' }}
-            >
-              {isLoading
-                ? <CircularProgress size={20} color="inherit" />
-                : 'Iniciar Sesión'}
-            </Button>
-          </Box>
-        </CardContent>
-      </Card>
+          <Button type="submit" variant="contained" fullWidth disabled={isLoading}>
+            {isLoading ? <CircularProgress size={20} color="inherit" /> : 'Iniciar sesión'}
+          </Button>
+        </Box>
+      </Paper>
     </Box>
   );
 };

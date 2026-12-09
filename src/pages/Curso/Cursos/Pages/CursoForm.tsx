@@ -1,25 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
-import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
 import Alert from '@mui/material/Alert';
-import InputAdornment from '@mui/material/InputAdornment';
-import LinearProgress from '@mui/material/LinearProgress';
 import Skeleton from '@mui/material/Skeleton';
-import Divider from '@mui/material/Divider';
 import type { IComboItem, ICursoBody } from '../../interface/ICurso.interface';
 import { categoriaCursoApi, cursoApi, instructorApi, nivelCursoApi } from '../../api/CursoApi';
-import { colorThumb, formatDuracion, formatFecha, mensajeError, opcional, slugify, SLUG_REGEX } from '../../utils/cursoUtils';
-import { ChipNeutro, EncabezadoPagina, FilaSwitch, Tarjeta } from '../../components/CursoUi';
-import { CursoTabs } from '../../components/CursoTabs';
+import {
+    contarErrores, formatDuracion, formatFecha, mensajeError, opcional, slugify, SLUG_REGEX, statusError,
+    type ErroresCampo,
+} from '../../utils/cursoUtils';
+import { Campo, CampoTexto, EncabezadoPagina, FilaSwitch, Pagina, Pestanas, Ruta, Tarjeta } from '../../../../shared/ui/ui';
+import { tokens } from '../../../../shared/theme/theme';
 
 interface Props {
     idCurso    : string | null;           // null = nuevo
-    onCancelar : () => void;
-    onGuardado : (mensaje: string) => void;
+    onListado  : () => void;
     onSecciones: (idCurso: string) => void;
 }
 
@@ -29,36 +26,63 @@ interface Combos {
     instructores: IComboItem[];
 }
 
+type CampoCurso = 'titulo' | 'slug' | 'idCategoria' | 'idNivelCurso' | 'idInstructor' | 'duracionTotalMin';
+
 const VACIO: ICursoBody = {
     idCategoria: '', idNivelCurso: '', idInstructor: '',
     titulo: '', slug: '', descripcionCorta: '', descripcion: '',
     imagenUrl: '', videoPromoUrl: '', duracionTotalMin: 0, publicado: false, activo: true,
 };
 
-/** Select de combo que muestra el valor actual como "(inactivo)" si ya no viene en el combo. */
-const SelectCombo = ({ label, value, opciones, onChange, ayuda }: {
-    label: string; value: string; opciones: IComboItem[]; onChange: (v: string) => void; ayuda: string;
+/** Asigna un error del backend (400/409) al campo que menciona su `detail`. */
+const campoDesdeDetalle = (detalle: string): CampoCurso | null => {
+    const d = detalle.toLowerCase();
+    if (d.includes('slug')) return 'slug';
+    if (d.includes('título') || d.includes('titulo')) return 'titulo';
+    if (d.includes('categor')) return 'idCategoria';
+    if (d.includes('nivel')) return 'idNivelCurso';
+    if (d.includes('instructor')) return 'idInstructor';
+    if (d.includes('duraci')) return 'duracionTotalMin';
+    return null;
+};
+
+/** Select de combo: si el valor actual ya no viene en el combo (inactivo), se muestra y obliga a cambiarlo. */
+const SelectCombo = ({ label, value, opciones, onChange, error }: {
+    label: string; value: string; opciones: IComboItem[]; onChange: (v: string) => void; error?: string;
 }) => {
+    const id = useId();
     const inactivo = !!value && !opciones.some((o) => o.id === value);
     return (
-        <TextField select fullWidth label={label} value={value} onChange={(e) => onChange(e.target.value)}
-            error={inactivo} helperText={inactivo ? 'El valor actual está inactivo: elige uno activo' : ayuda}>
-            <MenuItem value="" disabled>Selecciona…</MenuItem>
-            {inactivo && <MenuItem value={value} disabled>Valor actual (inactivo)</MenuItem>}
-            {opciones.map((o) => <MenuItem key={o.id} value={o.id}>{o.descripcion}</MenuItem>)}
-        </TextField>
+        <Campo label={label} htmlFor={id} error={error}>
+            <TextField id={id} select fullWidth value={value} onChange={(e) => onChange(e.target.value)} error={!!error}
+                slotProps={{ select: { displayEmpty: true } }}>
+                <MenuItem value="" disabled><Box component="span" sx={{ color: tokens.text3 }}>Selecciona</Box></MenuItem>
+                {inactivo && (
+                    <MenuItem value={value} disabled>
+                        Valor actual <Box component="span" sx={{ color: tokens.warning, fontSize: 12, ml: 0.5 }}>(inactivo)</Box>
+                    </MenuItem>
+                )}
+                {opciones.map((o) => <MenuItem key={o.id} value={o.id}>{o.descripcion}</MenuItem>)}
+            </TextField>
+        </Campo>
     );
 };
 
-export const CursoForm = ({ idCurso, onCancelar, onGuardado, onSecciones }: Props) => {
-    const esNuevo = idCurso === null;
+export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
+    // Tras registrar, el formulario pasa a modo edición con el id del curso creado.
+    const [idActual, setIdActual] = useState<string | null>(idCurso);
+    const esNuevo = idActual === null;
+
     const [combos, setCombos] = useState<Combos>({ categorias: [], niveles: [], instructores: [] });
     const [datos, setDatos] = useState<ICursoBody>(VACIO);
+    const [tituloGuardado, setTituloGuardado] = useState('');
     const [fechaPublicacion, setFechaPublicacion] = useState<string | null>(null);
-    const [slugTocado, setSlugTocado] = useState(!esNuevo);
+    const [slugTocado, setSlugTocado] = useState(idCurso !== null);
     const [cargando, setCargando] = useState(true);
     const [guardando, setGuardando] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [errores, setErrores] = useState<ErroresCampo<CampoCurso>>({});
+    const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+    const [guardado, setGuardado] = useState(false);
 
     // Combos (solo activos) + detalle del curso al abrir el formulario.
     useEffect(() => {
@@ -76,10 +100,11 @@ export const CursoForm = ({ idCurso, onCancelar, onGuardado, onSecciones }: Prop
                 if (detalle) {
                     const { fechaPublicacion: fp, ...body } = detalle;
                     setDatos({ ...VACIO, ...body });
+                    setTituloGuardado(body.titulo);
                     setFechaPublicacion(fp);
                 }
             } catch (e) {
-                if (activo) setError(mensajeError(e, 'No se pudo cargar la información del curso.'));
+                if (activo) setErrorGeneral(mensajeError(e, 'No se pudo cargar la información del curso. Inténtalo nuevamente.'));
             } finally {
                 if (activo) setCargando(false);
             }
@@ -87,23 +112,32 @@ export const CursoForm = ({ idCurso, onCancelar, onGuardado, onSecciones }: Prop
         return () => { activo = false; };
     }, [idCurso]);
 
-    const set = <K extends keyof ICursoBody>(k: K, v: ICursoBody[K]) => setDatos((d) => ({ ...d, [k]: v }));
-    const onTitulo = (v: string) => setDatos((d) => ({ ...d, titulo: v, slug: slugTocado ? d.slug : slugify(v) }));
+    const set = <K extends keyof ICursoBody>(k: K, v: ICursoBody[K]) => {
+        setDatos((d) => ({ ...d, [k]: v }));
+        if (k in errores) setErrores((e) => ({ ...e, [k]: undefined }));
+        setGuardado(false);
+    };
+    const onTitulo = (v: string) => {
+        setDatos((d) => ({ ...d, titulo: v, slug: slugTocado ? d.slug : slugify(v) }));
+        setErrores((e) => ({ ...e, titulo: undefined, slug: slugTocado ? e.slug : undefined }));
+        setGuardado(false);
+    };
 
-    const nombreDe = (lista: IComboItem[], id: string) => lista.find((o) => o.id === id)?.descripcion;
     const activoEn = (lista: IComboItem[], id: string) => lista.some((o) => o.id === id);
 
-    const validar = (b: ICursoBody): string | null => {
-        if (!b.idCategoria) return 'La categoría es obligatoria.';
-        if (!b.idNivelCurso) return 'El nivel de curso es obligatorio.';
-        if (!b.idInstructor) return 'El instructor es obligatorio.';
-        if (!activoEn(combos.categorias, b.idCategoria)) return 'La categoría actual está inactiva: elige una activa.';
-        if (!activoEn(combos.niveles, b.idNivelCurso)) return 'El nivel actual está inactivo: elige uno activo.';
-        if (!activoEn(combos.instructores, b.idInstructor)) return 'El instructor actual está inactivo: elige uno activo.';
-        if (!b.titulo) return 'El título es obligatorio.';
-        if (!SLUG_REGEX.test(b.slug)) return 'El slug solo admite minúsculas, números y guiones simples.';
-        if (!Number.isInteger(b.duracionTotalMin) || b.duracionTotalMin < 0) return 'La duración debe ser un entero mayor o igual a 0.';
-        return null;
+    const validar = (b: ICursoBody): ErroresCampo<CampoCurso> => {
+        const e: ErroresCampo<CampoCurso> = {};
+        if (!b.titulo) e.titulo = 'Escribe el título del curso.';
+        if (!b.slug) e.slug = 'Escribe la dirección web del curso.';
+        else if (!SLUG_REGEX.test(b.slug)) e.slug = 'Usa solo minúsculas, números y guiones simples (sin tildes ni espacios).';
+        if (!b.idCategoria) e.idCategoria = 'Elige una categoría.';
+        else if (!activoEn(combos.categorias, b.idCategoria)) e.idCategoria = 'La categoría actual está inactiva. Elige una activa.';
+        if (!b.idNivelCurso) e.idNivelCurso = 'Elige un nivel.';
+        else if (!activoEn(combos.niveles, b.idNivelCurso)) e.idNivelCurso = 'El nivel actual está inactivo. Elige uno activo.';
+        if (!b.idInstructor) e.idInstructor = 'Elige un instructor.';
+        else if (!activoEn(combos.instructores, b.idInstructor)) e.idInstructor = 'El instructor actual está inactivo. Elige uno activo.';
+        if (!Number.isInteger(b.duracionTotalMin) || b.duracionTotalMin < 0) e.duracionTotalMin = 'Ingresa un número entero de minutos (0 o más).';
+        return e;
     };
 
     const guardar = async () => {
@@ -115,151 +149,156 @@ export const CursoForm = ({ idCurso, onCancelar, onGuardado, onSecciones }: Prop
             descripcion     : opcional(datos.descripcion),
             imagenUrl       : opcional(datos.imagenUrl),
             videoPromoUrl   : opcional(datos.videoPromoUrl),
-            duracionTotalMin: Number(datos.duracionTotalMin) || 0,
+            duracionTotalMin: Number(datos.duracionTotalMin),
         };
-        const msg = validar(body);
-        if (msg) { setError(msg); window.scrollTo?.({ top: 0 }); return; }
+        const e = validar(body);
+        setErrores(e);
+        setErrorGeneral(null);
+        setGuardado(false);
+        if (contarErrores(e) > 0) { subirAlInicio(); return; }
 
         setGuardando(true);
-        setError(null);
         try {
-            if (idCurso) {
-                await cursoApi.actualizar(idCurso, body);
-                onGuardado(`Curso "${body.titulo}" actualizado.`);
+            if (idActual) {
+                await cursoApi.actualizar(idActual, body);
             } else {
                 await cursoApi.registrar(body);
-                onGuardado(`Curso "${body.titulo}" registrado.`);
+                // POST no devuelve el registro: se ubica por slug (único) para habilitar "Agregar secciones".
+                const creado = (await cursoApi.listar()).find((c) => c.slug === body.slug);
+                if (creado) setIdActual(creado.idCurso);
             }
-        } catch (e) {
-            setError(mensajeError(e, 'No se pudo guardar el curso.'));
+            setTituloGuardado(body.titulo);
+            setSlugTocado(true);
+            setGuardado(true);
+            subirAlInicio();
+        } catch (err) {
+            const status = statusError(err);
+            const msg = mensajeError(err, 'No se pudo guardar el curso. Inténtalo nuevamente.');
+            const campo = status === 400 || status === 409 ? campoDesdeDetalle(msg) : null;
+            if (campo) setErrores({ [campo]: msg });
+            else setErrorGeneral(msg);
+            subirAlInicio();
         } finally {
             setGuardando(false);
         }
     };
 
-    const slugInvalido = !!datos.slug && !SLUG_REGEX.test(datos.slug);
+    const nErr = contarErrores(errores);
     const durTxt = formatDuracion(Number(datos.duracionTotalMin) || 0);
-    const fechaTxt = datos.publicado
-        ? (fechaPublicacion ? formatFecha(fechaPublicacion) : 'se asigna al guardar')
-        : '— (borrador)';
+    const pubHint = datos.publicado
+        ? (fechaPublicacion ? `Publicado desde ${formatFecha(fechaPublicacion)}. Los alumnos ya pueden verlo.` : 'Los alumnos podrán verlo en cuanto guardes.')
+        : 'Solo lo ve tu equipo hasta que lo publiques.';
+    const tituloPagina = esNuevo ? 'Nuevo curso' : (tituloGuardado || 'Editar curso');
 
     if (cargando) {
         return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <Skeleton variant="text" width={280} height={56} />
-                <Skeleton variant="rounded" height={160} />
-                <Skeleton variant="rounded" height={280} />
-            </Box>
+            <Pagina maxWidth={800}>
+                <Skeleton variant="text" width={200} />
+                <Skeleton variant="text" width={320} height={40} />
+                <Skeleton variant="rounded" height={260} />
+                <Skeleton variant="rounded" height={180} />
+            </Pagina>
         );
     }
 
     return (
-        <Box sx={{ maxWidth: 1240, mx: 'auto' }}>
-            <EncabezadoPagina
-                volver={{ label: 'Volver a Cursos', onClick: onCancelar }}
-                titulo={esNuevo ? 'Nuevo curso' : (datos.titulo || 'Editar curso')}
-                subtitulo="Los campos con * son obligatorios."
-                acciones={
-                    <>
-                        {!esNuevo && <CursoTabs actual="datos" onDatos={() => {}} onSecciones={() => onSecciones(idCurso!)} />}
-                        <Button variant="outlined" color="inherit" onClick={onCancelar} disabled={guardando}>Cancelar</Button>
-                        <Button variant="contained" onClick={guardar} disabled={guardando}>
-                            {guardando ? 'Guardando…' : 'Guardar curso'}
-                        </Button>
-                    </>
-                }
-            />
-
-            {guardando && <LinearProgress sx={{ mb: 2, borderRadius: 1 }} />}
-            {error && <Alert severity="error" sx={{ mb: 3 }} onClose={() => setError(null)}>{error}</Alert>}
-
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'flex-start' }}>
-                {/* Columna principal */}
-                <Box sx={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                    <Tarjeta titulo="1. Clasificación" ayuda="Solo se muestran registros activos.">
-                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
-                            <SelectCombo label="Categoría *" value={datos.idCategoria} opciones={combos.categorias}
-                                onChange={(v) => set('idCategoria', v)} ayuda="Categoría del curso" />
-                            <SelectCombo label="Nivel *" value={datos.idNivelCurso} opciones={combos.niveles}
-                                onChange={(v) => set('idNivelCurso', v)} ayuda="Nivel de dificultad" />
-                            <SelectCombo label="Instructor *" value={datos.idInstructor} opciones={combos.instructores}
-                                onChange={(v) => set('idInstructor', v)} ayuda="Responsable del curso" />
-                        </Box>
-                    </Tarjeta>
-
-                    <Tarjeta titulo="2. Información del curso">
-                        <TextField label="Título *" value={datos.titulo} onChange={(e) => onTitulo(e.target.value)}
-                            placeholder="Ej. Revit para proyectos residenciales"
-                            slotProps={{ htmlInput: { maxLength: 100 } }}
-                            helperText={`Único, sin distinguir mayúsculas · ${datos.titulo.length}/100`} />
-                        <TextField label="Slug *" value={datos.slug}
-                            onChange={(e) => { setSlugTocado(true); set('slug', e.target.value.toLowerCase()); }}
-                            error={slugInvalido}
-                            slotProps={{
-                                htmlInput: { maxLength: 250, style: { fontFamily: 'monospace', fontSize: 13 } },
-                                input: { startAdornment: <InputAdornment position="start">/cursos/</InputAdornment> },
-                            }}
-                            helperText={slugInvalido
-                                ? 'Formato inválido: usa minúsculas, números y guiones simples'
-                                : slugTocado ? 'Editado a mano · formato a-z, 0-9 y guiones' : 'Se sugiere automáticamente desde el título; puedes editarlo'} />
-                        <TextField label="Descripción corta" value={datos.descripcionCorta ?? ''} onChange={(e) => set('descripcionCorta', e.target.value)}
-                            placeholder="Una línea que se verá en la tarjeta del curso"
-                            slotProps={{ htmlInput: { maxLength: 300 } }}
-                            helperText={`${(datos.descripcionCorta ?? '').length}/300`} />
-                        <TextField label="Descripción" value={datos.descripcion ?? ''} onChange={(e) => set('descripcion', e.target.value)}
-                            placeholder="Temario, a quién va dirigido, requisitos…" multiline minRows={6}
-                            helperText="Sin límite de longitud" />
-                    </Tarjeta>
-
-                    <Tarjeta titulo="3. Multimedia">
-                        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
-                            <TextField label="URL de imagen de portada" type="url" value={datos.imagenUrl ?? ''} onChange={(e) => set('imagenUrl', e.target.value)}
-                                placeholder="https://…/portada.jpg" slotProps={{ htmlInput: { maxLength: 500 } }} helperText="Opcional · máx. 500" />
-                            <TextField label="URL de video promocional" type="url" value={datos.videoPromoUrl ?? ''} onChange={(e) => set('videoPromoUrl', e.target.value)}
-                                placeholder="https://…/promo.mp4" slotProps={{ htmlInput: { maxLength: 500 } }} helperText="Opcional · máx. 500" />
-                        </Box>
-                    </Tarjeta>
-                </Box>
-
-                {/* Columna lateral */}
-                <Box sx={{ flex: '1 1 320px', maxWidth: { md: 400 }, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-                    <Tarjeta titulo="4. Publicación">
-                        <TextField label="Duración total (minutos) *" type="number" value={datos.duracionTotalMin}
-                            onChange={(e) => set('duracionTotalMin', e.target.value === '' ? 0 : Number(e.target.value))}
-                            slotProps={{ htmlInput: { min: 0 } }} helperText={`≥ 0 · equivale a ${durTxt}`} />
-                        <FilaSwitch titulo="Publicado" ayuda="Visible para los alumnos" checked={datos.publicado} onChange={(v) => set('publicado', v)} />
-                        <Box sx={{ fontSize: 12, color: 'text.secondary', bgcolor: '#F4F5F7', borderRadius: 2, p: 1.5 }}>
-                            Fecha de publicación: <strong style={{ color: '#2D3442' }}>{fechaTxt}</strong><br />
-                            La asigna el sistema al publicar; solo lectura.
-                        </Box>
-                        <Divider />
-                        <FilaSwitch titulo="Activo" ayuda="Inactivo = desaparece del listado" checked={datos.activo} onChange={(v) => set('activo', v)} color="success" />
-                    </Tarjeta>
-
-                    {/* Vista previa de la tarjeta del curso */}
-                    <Paper variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
-                        <Box aria-hidden sx={{
-                            height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            bgcolor: colorThumb(datos.slug || 'x'), color: '#3E4F86', fontSize: 13,
-                            backgroundImage: datos.imagenUrl ? `url("${datos.imagenUrl}")` : undefined,
-                            backgroundSize: 'cover', backgroundPosition: 'center',
-                        }}>
-                            {!datos.imagenUrl && 'Vista previa de portada'}
-                        </Box>
-                        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-                            <Box sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap' }}>
-                                <ChipNeutro label={nombreDe(combos.categorias, datos.idCategoria) ?? 'Categoría'} />
-                                <ChipNeutro label={nombreDe(combos.niveles, datos.idNivelCurso) ?? 'Nivel'} />
-                            </Box>
-                            <Typography variant="subtitle1" fontWeight={600}>{datos.titulo || 'Título del curso'}</Typography>
-                            <Typography variant="body2" color="text.secondary">{datos.descripcionCorta || 'Descripción corta del curso'}</Typography>
-                            <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
-                                {nombreDe(combos.instructores, datos.idInstructor) ?? 'Instructor'} · {durTxt}
-                            </Typography>
-                        </Box>
-                    </Paper>
-                </Box>
+        <Pagina maxWidth={800}>
+            <Ruta items={[{ label: 'Cursos', onClick: onListado }, { label: tituloPagina }]} />
+            <Box sx={{ mt: -1.5 }}>
+                <EncabezadoPagina
+                    titulo={tituloPagina}
+                    subtitulo={esNuevo ? 'Completa los datos básicos. Podrás agregar las secciones después de guardar.' : 'Actualiza la información del curso.'}
+                />
             </Box>
-        </Box>
+
+            {!esNuevo && (
+                <Pestanas items={[
+                    { label: 'Datos generales', activo: true, onClick: () => {} },
+                    { label: 'Secciones', activo: false, onClick: () => onSecciones(idActual!) },
+                ]} />
+            )}
+
+            {nErr > 0 && (
+                <Alert severity="error">No se pudo guardar. Revisa {nErr === 1 ? '1 campo marcado' : `${nErr} campos marcados`} en rojo.</Alert>
+            )}
+            {errorGeneral && <Alert severity="error" onClose={() => setErrorGeneral(null)}>{errorGeneral}</Alert>}
+            {guardado && (
+                <Alert severity="success" icon={false}
+                    action={
+                        <Box sx={{ display: 'flex', gap: 2, pr: 1 }}>
+                            {idActual && <Button size="small" sx={linkSx} onClick={() => onSecciones(idActual)}>Agregar secciones</Button>}
+                            <Button size="small" sx={linkSx} onClick={onListado}>Volver al listado</Button>
+                        </Box>
+                    }>
+                    Curso guardado correctamente.
+                </Alert>
+            )}
+
+            <Tarjeta titulo="Información básica">
+                <CampoTexto label="Título del curso" value={datos.titulo} onChange={(e) => onTitulo(e.target.value)}
+                    placeholder="Ej. Revit para proyectos residenciales" error={errores.titulo}
+                    slotProps={{ htmlInput: { maxLength: 100 } }} ayuda={`${datos.titulo.length}/100 caracteres`} />
+
+                <CampoTexto label="Dirección web (slug)" value={datos.slug} error={errores.slug}
+                    onChange={(e) => { setSlugTocado(true); set('slug', e.target.value.toLowerCase()); }}
+                    ayuda="Se completa solo a partir del título. Usa minúsculas, números y guiones."
+                    slotProps={{
+                        htmlInput: { maxLength: 250 },
+                        input: { startAdornment: <Box component="span" sx={prefijoSx}>micky.pe/cursos/</Box>, sx: { pl: 0, overflow: 'hidden' } },
+                    }} />
+
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' }, gap: 2 }}>
+                    <SelectCombo label="Categoría" value={datos.idCategoria} opciones={combos.categorias}
+                        onChange={(v) => set('idCategoria', v)} error={errores.idCategoria} />
+                    <SelectCombo label="Nivel" value={datos.idNivelCurso} opciones={combos.niveles}
+                        onChange={(v) => set('idNivelCurso', v)} error={errores.idNivelCurso} />
+                    <SelectCombo label="Instructor" value={datos.idInstructor} opciones={combos.instructores}
+                        onChange={(v) => set('idInstructor', v)} error={errores.idInstructor} />
+                </Box>
+            </Tarjeta>
+
+            <Tarjeta titulo="Descripción">
+                <CampoTexto label="Resumen" opcional value={datos.descripcionCorta ?? ''} onChange={(e) => set('descripcionCorta', e.target.value)}
+                    placeholder="Una frase que verá el alumno en la tarjeta del curso"
+                    slotProps={{ htmlInput: { maxLength: 300 } }} ayuda={`${(datos.descripcionCorta ?? '').length}/300 caracteres`} />
+                <CampoTexto label="Descripción completa" opcional value={datos.descripcion ?? ''} onChange={(e) => set('descripcion', e.target.value)}
+                    placeholder="Qué aprenderá, a quién va dirigido y requisitos" multiline minRows={6} />
+            </Tarjeta>
+
+            <Tarjeta titulo="Imagen y video">
+                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
+                    <CampoTexto label="Imagen de portada" opcional type="url" value={datos.imagenUrl ?? ''} onChange={(e) => set('imagenUrl', e.target.value)}
+                        placeholder="https://…/portada.jpg" slotProps={{ htmlInput: { maxLength: 500 } }} ayuda="Pega la URL de la imagen" />
+                    <CampoTexto label="Video promocional" opcional type="url" value={datos.videoPromoUrl ?? ''} onChange={(e) => set('videoPromoUrl', e.target.value)}
+                        placeholder="https://…/promo.mp4" slotProps={{ htmlInput: { maxLength: 500 } }} ayuda="Pega la URL del video" />
+                </Box>
+            </Tarjeta>
+
+            <Tarjeta titulo="Publicación">
+                <CampoTexto label="Duración total (minutos)" type="number" value={datos.duracionTotalMin}
+                    onChange={(e) => set('duracionTotalMin', e.target.value === '' ? 0 : Number(e.target.value))}
+                    slotProps={{ htmlInput: { min: 0 } }} error={errores.duracionTotalMin} ayuda={`Equivale a ${durTxt}`}
+                    campoSx={{ maxWidth: 260 }} />
+                <FilaSwitch titulo="Publicar curso" ayuda={pubHint} checked={datos.publicado} onChange={(v) => set('publicado', v)} />
+                <FilaSwitch titulo="Curso activo" ayuda="Si lo desactivas, deja de aparecer en el listado." checked={datos.activo} onChange={(v) => set('activo', v)} />
+            </Tarjeta>
+
+            {/* Barra de acciones fija al pie */}
+            <Box sx={{ position: 'sticky', bottom: 0, zIndex: 1, bgcolor: tokens.bg, borderTop: `1px solid ${tokens.border}`, pt: 2, pb: 3, mt: -1, display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+                <Button variant="outlined" onClick={onListado} disabled={guardando}>{guardado ? 'Volver' : 'Cancelar'}</Button>
+                <Button variant="contained" onClick={guardar} disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar curso'}</Button>
+            </Box>
+        </Pagina>
     );
 };
+
+/** El scroll vive en el <main> del layout, no en window. */
+const subirAlInicio = () => document.querySelector('main')?.scrollTo({ top: 0, behavior: 'smooth' });
+
+const linkSx ={ minHeight: 0, p: 0, color: tokens.accent, fontWeight: 500, '&:hover': { background: 'none', color: tokens.accentHover, textDecoration: 'underline' } } as const;
+
+const prefijoSx = {
+    alignSelf: 'stretch', display: 'flex', alignItems: 'center', px: 1.5, mr: 1.5,
+    bgcolor: tokens.bgSubtle, color: tokens.text3, fontSize: 14, whiteSpace: 'nowrap',
+    borderRight: `1px solid ${tokens.border}`,
+} as const;

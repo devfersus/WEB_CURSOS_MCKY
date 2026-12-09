@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Listado de cursos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F8FA}*{box-sizing:border-box}
+a{color:#2563EB}a:hover{color:#1D4ED8}
+input,select,textarea,button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #2563EB;outline-offset:2px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:500;text-decoration:none;cursor:pointer;border:1px solid transparent;background:none}
+.btn-p{background:#2563EB;color:#FFFFFF}.btn-p:hover{background:#1D4ED8;color:#FFFFFF}
+.btn-s{background:#FFFFFF;border-color:#D1D5DB;color:#111827}.btn-s:hover{background:#F3F4F6;color:#111827}
+.btn-g{color:#374151;padding:0 12px}.btn-g:hover{background:#F3F4F6;color:#111827}
+.btn-d{background:#B91C1C;color:#FFFFFF}.btn-d:hover{background:#991B1B}
+.nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:8px;font-size:14px;color:#374151;text-decoration:none}
+.nav a:hover{background:#F3F4F6;color:#111827}
+.nav a[aria-current]{background:#EFF4FF;color:#1D4ED8;font-weight:600}
+.sel{min-height:44px;border:1px solid #D1D5DB;border-radius:8px;padding:0 12px;font-size:14px;background:#FFFFFF}
+.menu a,.menu button{display:flex;align-items:center;width:100%;min-height:40px;padding:0 12px;border:0;background:none;font-size:14px;color:#111827;text-decoration:none;cursor:pointer;text-align:left;border-radius:6px}
+.menu a:hover,.menu button:hover{background:#F3F4F6}
+</style>
+</helmet>
+<div style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: Inter, system-ui, sans-serif; color: #111827; background: #F7F8FA">
+  <nav class="nav" aria-label="Menú principal" style="flex: 1 1 220px; max-width: 240px; background: #FFFFFF; border-right: 1px solid #E5E7EB; padding: 20px 12px; display: flex; flex-direction: column; gap: 2px">
+    <div style="font-size: 18px; font-weight: 700; padding: 4px 12px 20px">micky</div>
+    <div style="font-size: 12px; font-weight: 500; color: #6B7280; padding: 8px 12px">Maestros</div>
+    <a href="#">Niveles de curso</a>
+    <a href="#">Categorías</a>
+    <a href="#">Instructores</a>
+    <a href="Main.dc.html" aria-current="page">Cursos</a>
+  </nav>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px">
+    <div style="max-width: 1200px; display: flex; flex-direction: column; gap: 24px">
+      <nav aria-label="Ruta" style="font-size: 13px; color: #6B7280">Maestros <span aria-hidden="true">/</span> <span style="color: #111827">Cursos</span></nav>
+
+      <header style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-top: -12px">
+        <div>
+          <h1 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 32px">Cursos</h1>
+          <p style="margin: 4px 0 0; font-size: 14px; color: #4B5563">Crea y administra los cursos que verán los alumnos.</p>
+        </div>
+        <a class="btn btn-p" href="CursoForm.dc.html">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo curso
+        </a>
+      </header>
+
+      <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px">
+        <div style="display: flex; flex-wrap: wrap; gap: 12px; padding: 16px; border-bottom: 1px solid #E5E7EB">
+          <label style="flex: 1 1 280px; display: flex; align-items: center; gap: 8px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 12px; min-height: 44px">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" aria-label="Buscar cursos" placeholder="Buscar por título" value="{{ q }}" onChange="{{ onSearch }}" style="border: 0; outline: none; flex: 1; font-size: 14px; background: transparent; min-width: 0">
+          </label>
+          <select class="sel" aria-label="Categoría" value="{{ fCat }}" onChange="{{ onCat }}"><option value="">Todas las categorías</option><option>BIM</option><option>Dibujo técnico</option><option>Sostenibilidad</option><option>Visualización</option></select>
+          <select class="sel" aria-label="Nivel" value="{{ fNiv }}" onChange="{{ onNiv }}"><option value="">Todos los niveles</option><option>Básico</option><option>Intermedio</option><option>Avanzado</option></select>
+          <select class="sel" aria-label="Estado" value="{{ fEst }}" onChange="{{ onEst }}"><option value="">Todos los estados</option><option value="pub">Publicado</option><option value="bor">Borrador</option></select>
+        </div>
+
+        <div style="overflow-x: auto">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px; min-width: 900px">
+            <thead>
+              <tr style="text-align: left; font-size: 12px; font-weight: 500; color: #6B7280; background: #F9FAFB">
+                <th scope="col" style="padding: 12px 16px; font-weight: 500">Curso</th>
+                <th scope="col" style="padding: 12px 16px; font-weight: 500">Categoría</th>
+                <th scope="col" style="padding: 12px 16px; font-weight: 500">Nivel</th>
+                <th scope="col" style="padding: 12px 16px; font-weight: 500">Instructor</th>
+                <th scope="col" style="padding: 12px 16px; font-weight: 500">Duración</th>
+                <th scope="col" style="padding: 12px 16px; font-weight: 500">Estado</th>
+                <th scope="col" style="padding: 12px 16px; font-weight: 500; text-align: right"><span style="position: absolute; left: -9999px">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{ rows }}" as="r" hint-placeholder-count="5">
+                <tr style="border-top: 1px solid #F0F1F3">
+                  <td style="padding: 12px 16px">
+                    <div style="font-weight: 500">{{ r.titulo }}</div>
+                    <div style="font-size: 12px; color: #6B7280; margin-top: 2px">{{ r.slug }}</div>
+                  </td>
+                  <td style="padding: 12px 16px; color: #374151">{{ r.categoria }}</td>
+                  <td style="padding: 12px 16px; color: #374151">{{ r.nivel }}</td>
+                  <td style="padding: 12px 16px; color: #374151">{{ r.instructor }}<sc-if value="{{ r.inact }}" hint-placeholder-val="{{ false }}"><span style="color: #B45309; font-size: 12px"> (inactivo)</span></sc-if></td>
+                  <td style="padding: 12px 16px; color: #374151">{{ r.duracion }}</td>
+                  <td style="padding: 12px 16px">
+                    <span style="display: inline-flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: {{ r.dot }}"></span>{{ r.estado }}</span>
+                    <div style="font-size: 12px; color: #6B7280; margin-top: 2px">{{ r.fecha }}</div>
+                  </td>
+                  <td style="padding: 8px 16px; text-align: right; white-space: nowrap; position: relative">
+                    <a class="btn btn-g" href="CursoForm.dc.html">Editar</a>
+                    <button type="button" class="btn btn-g" aria-label="Más acciones" aria-expanded="{{ r.open }}" onClick="{{ r.toggle }}" style="padding: 0 10px">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+                    </button>
+                    <sc-if value="{{ r.open }}" hint-placeholder-val="{{ false }}">
+                      <div class="menu" role="menu" style="position: absolute; right: 16px; top: 52px; z-index: 5; min-width: 200px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 8px; box-shadow: 0 8px 24px rgba(17,24,39,0.12); padding: 4px; text-align: left">
+                        <a role="menuitem" href="Secciones.dc.html">Gestionar secciones</a>
+                        <div style="height: 1px; background: #E5E7EB; margin: 4px 0"></div>
+                        <button role="menuitem" type="button" onClick="{{ r.askDel }}" style="color: #B91C1C">Desactivar curso</button>
+                      </div>
+                    </sc-if>
+                  </td>
+                </tr>
+              </sc-for>
+              <sc-if value="{{ empty }}" hint-placeholder-val="{{ false }}">
+                <tr><td colspan="7" style="padding: 48px 16px; text-align: center">
+                  <div style="font-weight: 500">No hay cursos que coincidan</div>
+                  <div style="font-size: 14px; color: #6B7280; margin: 4px 0 12px">Prueba con otro término o quita los filtros.</div>
+                  <button type="button" class="btn btn-s" onClick="{{ limpiar }}">Quitar filtros</button>
+                </td></tr>
+              </sc-if>
+            </tbody>
+          </table>
+        </div>
+        <div style="padding: 12px 16px; border-top: 1px solid #E5E7EB; font-size: 13px; color: #6B7280">Mostrando {{ shown }} de {{ total }} cursos activos</div>
+      </section>
+    </div>
+  </main>
+
+  <sc-if value="{{ confirm }}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; background: rgba(17,24,39,0.45); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 10">
+      <div role="dialog" aria-modal="true" aria-labelledby="dlg-t" style="background: #FFFFFF; border-radius: 12px; padding: 24px; max-width: 440px; width: 100%; box-shadow: 0 20px 48px rgba(17,24,39,0.2)">
+        <h2 id="dlg-t" style="margin: 0; font-size: 18px; font-weight: 600">¿Desactivar “{{ confirmName }}”?</h2>
+        <p style="margin: 8px 0 24px; font-size: 14px; color: #4B5563; line-height: 1.5">Dejará de aparecer en el listado y para los alumnos. Puedes reactivarlo más adelante desde su ficha.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 12px">
+          <button type="button" class="btn btn-s" onClick="{{ cancelDel }}">Cancelar</button>
+          <button type="button" class="btn btn-d" onClick="{{ doDel }}">Desactivar</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { q: '', fCat: '', fNiv: '', fEst: '', hidden: {}, open: null, confirm: null }; }
+  renderVals() {
+    const s = this.state;
+    const base = [
+      { id: 1, titulo: 'AutoCAD 2D para arquitectos', slug: 'autocad-2d-para-arquitectos', categoria: 'Dibujo técnico', nivel: 'Básico', instructor: 'Lucía Ramos Vega', duracion: '12 h 30 min', pub: true, fecha: '20/11/2026' },
+      { id: 2, titulo: 'Diseño bioclimático', slug: 'diseno-bioclimatico', categoria: 'Sostenibilidad', nivel: 'Intermedio', instructor: 'Andrés Salas Ríos', duracion: '8 h', pub: true, fecha: '14/11/2026' },
+      { id: 3, titulo: 'Modelado BIM avanzado', slug: 'modelado-bim-avanzado', categoria: 'BIM', nivel: 'Avanzado', instructor: 'Carla Núñez Paz', duracion: '20 h', pub: false, inact: true },
+      { id: 4, titulo: 'Revit desde cero', slug: 'revit-desde-cero', categoria: 'BIM', nivel: 'Básico', instructor: 'Lucía Ramos Vega', duracion: '10 h', pub: true, fecha: '02/11/2026' },
+      { id: 5, titulo: 'SketchUp para interiorismo', slug: 'sketchup-para-interiorismo', categoria: 'Visualización', nivel: 'Intermedio', instructor: 'Andrés Salas Ríos', duracion: '6 h 45 min', pub: false }
+    ];
+    const activos = base.filter((r) => !s.hidden[r.id]);
+    const q = s.q.trim().toLowerCase();
+    const rows = activos
+      .filter((r) => !q || r.titulo.toLowerCase().includes(q))
+      .filter((r) => !s.fCat || r.categoria === s.fCat)
+      .filter((r) => !s.fNiv || r.nivel === s.fNiv)
+      .filter((r) => !s.fEst || (s.fEst === 'pub') === r.pub)
+      .map((r) => ({ ...r, inact: !!r.inact,
+        estado: r.pub ? 'Publicado' : 'Borrador', dot: r.pub ? '#16A34A' : '#9CA3AF',
+        fecha: r.pub ? 'desde ' + r.fecha : 'Sin publicar',
+        open: s.open === r.id,
+        toggle: () => this.setState({ open: s.open === r.id ? null : r.id }),
+        askDel: () => this.setState({ open: null, confirm: r }) }));
+    return {
+      q: s.q, fCat: s.fCat, fNiv: s.fNiv, fEst: s.fEst,
+      onSearch: (e) => this.setState({ q: e.target.value }),
+      onCat: (e) => this.setState({ fCat: e.target.value }),
+      onNiv: (e) => this.setState({ fNiv: e.target.value }),
+      onEst: (e) => this.setState({ fEst: e.target.value }),
+      limpiar: () => this.setState({ q: '', fCat: '', fNiv: '', fEst: '' }),
+      rows, empty: rows.length === 0, shown: rows.length, total: activos.length,
+      confirm: !!s.confirm, confirmName: s.confirm ? s.confirm.titulo : '',
+      cancelDel: () => this.setState({ confirm: null }),
+      doDel: () => this.setState({ hidden: { ...s.hidden, [s.confirm.id]: true }, confirm: null })
+    };
+  }
+}
+</script>
+</body>
+</html>

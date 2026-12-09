@@ -1,24 +1,24 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
-import TextField from '@mui/material/TextField';
 import Alert from '@mui/material/Alert';
 import Skeleton from '@mui/material/Skeleton';
-import LinearProgress from '@mui/material/LinearProgress';
 import type { IComboItem, ICursoDetalle, ISeccion, ISeccionBody } from '../../interface/ICurso.interface';
 import { cursoApi, seccionApi } from '../../api/CursoApi';
-import { colorThumb, formatDuracion, mensajeError, opcional } from '../../utils/cursoUtils';
-import { ChipNeutro, ChipPublicado, ConfirmarDesactivar, FilaSwitch } from '../../components/CursoUi';
-import { CursoTabs } from '../../components/CursoTabs';
+import { formatDuracion, mensajeError, opcional, siguienteOrden, type ErroresCampo } from '../../utils/cursoUtils';
+import {
+    CampoTexto, ConfirmarDialog, EstadoPunto, EstadoVacio, Inactivo, MenuAcciones, Pagina, Pestanas, Ruta,
+} from '../../../../shared/ui/ui';
+import { tokens } from '../../../../shared/theme/theme';
 
 interface Props {
     idCurso     : string;
     categorias  : IComboItem[];
     niveles     : IComboItem[];
     instructores: IComboItem[];
-    onVolver    : () => void;
+    onListado   : () => void;
     onDatos     : () => void;
 }
 
@@ -26,27 +26,24 @@ interface FormSeccion {
     idSeccion  : string | null;
     titulo     : string;
     descripcion: string;
-    orden      : number;
-    activo     : boolean;
+    orden      : number | '';
 }
 
-// Hoy el backend responde 500 en validación / duplicado de Secciones: se muestra un mensaje genérico.
-const ERROR_GENERICO = 'No se pudo guardar la sección. Revisa que el título no esté vacío ni repetido y que el orden sea mayor que 0.';
+// Hoy el backend responde 500 en validación / duplicado de Secciones: se valida en cliente y se muestra un mensaje genérico.
+const ERROR_GENERICO = 'No se pudo guardar la sección. Revisa que el título no se repita e inténtalo nuevamente.';
 
-/** Formulario vacío con el siguiente orden disponible. */
-const formNuevo = (lista: ISeccion[]): FormSeccion => ({
-    idSeccion: null, titulo: '', descripcion: '', activo: true,
-    orden: lista.reduce((m, s) => Math.max(m, s.orden), 0) + 1,
-});
+/** Formulario vacío con la siguiente posición disponible. */
+const formNuevo = (lista: ISeccion[]): FormSeccion => ({ idSeccion: null, titulo: '', descripcion: '', orden: siguienteOrden(lista) });
 
-export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onVolver, onDatos }: Props) => {
+export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onListado, onDatos }: Props) => {
     const [curso, setCurso] = useState<ICursoDetalle | null>(null);
     const [secciones, setSecciones] = useState<ISeccion[]>([]);
-    const [form, setForm] = useState<FormSeccion>({ idSeccion: null, titulo: '', descripcion: '', orden: 1, activo: true });
+    const [form, setForm] = useState<FormSeccion>({ idSeccion: null, titulo: '', descripcion: '', orden: 1 });
     const [aDesactivar, setADesactivar] = useState<ISeccion | null>(null);
     const [cargando, setCargando] = useState(true);
     const [guardando, setGuardando] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [errores, setErrores] = useState<ErroresCampo<'titulo' | 'orden'>>({});
+    const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
     const [errorCarga, setErrorCarga] = useState<string | null>(null);
 
     const cargarSecciones = useCallback(async () => {
@@ -65,7 +62,7 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onV
                 setSecciones(lista);
                 setForm(formNuevo(lista));
             } catch (e) {
-                if (activo) setErrorCarga(mensajeError(e, 'No se pudo cargar el curso.'));
+                if (activo) setErrorCarga(mensajeError(e, 'No se pudo cargar el curso. Inténtalo nuevamente.'));
             } finally {
                 if (activo) setCargando(false);
             }
@@ -73,35 +70,37 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onV
         return () => { activo = false; };
     }, [idCurso]);
 
+    const reiniciar = (lista = secciones) => { setErrores({}); setErrorGeneral(null); setForm(formNuevo(lista)); };
+
     const editar = (s: ISeccion) => {
-        setError(null);
-        setForm({ idSeccion: s.idSeccion, titulo: s.titulo, descripcion: s.descripcion ?? '', orden: s.orden, activo: s.activo });
+        setErrores({});
+        setErrorGeneral(null);
+        setForm({ idSeccion: s.idSeccion, titulo: s.titulo, descripcion: s.descripcion ?? '', orden: s.orden });
     };
 
     const guardar = async (e: FormEvent) => {
         e.preventDefault();
-        const body: ISeccionBody = {
-            idCurso,
-            titulo     : form.titulo.trim(),
-            descripcion: opcional(form.descripcion),
-            orden      : Number(form.orden),
-            activo     : form.activo,
-        };
-        if (!body.titulo) return setError('El título es obligatorio.');
-        if (!Number.isInteger(body.orden) || body.orden <= 0) return setError('El orden debe ser un entero mayor que 0.');
-        if (secciones.some((s) => s.idSeccion !== form.idSeccion && s.titulo.trim().toLowerCase() === body.titulo.toLowerCase())) {
-            return setError('Ya existe una sección con ese título en este curso.');
+        const titulo = form.titulo.trim();
+        const orden = Number(form.orden);
+        const errs: ErroresCampo<'titulo' | 'orden'> = {};
+        if (!titulo) errs.titulo = 'Escribe el título de la sección.';
+        else if (secciones.some((s) => s.idSeccion !== form.idSeccion && s.titulo.trim().toLowerCase() === titulo.toLowerCase())) {
+            errs.titulo = 'Ya existe una sección con ese título en este curso.';
         }
+        if (form.orden === '' || !Number.isInteger(orden) || orden < 1) errs.orden = 'Usa un número entero desde 1.';
+        setErrores(errs);
+        setErrorGeneral(null);
+        if (errs.titulo || errs.orden) return;
 
+        // Al editar se conserva el estado actual (las listadas siempre están activas).
+        const body: ISeccionBody = { idCurso, titulo, descripcion: opcional(form.descripcion), orden, activo: true };
         setGuardando(true);
-        setError(null);
         try {
             if (form.idSeccion) await seccionApi.actualizar(form.idSeccion, body);
             else await seccionApi.registrar(body);
-            const lista = await cargarSecciones();
-            setForm(formNuevo(lista));
+            reiniciar(await cargarSecciones());
         } catch (err) {
-            setError(mensajeError(err, ERROR_GENERICO));
+            setErrorGeneral(mensajeError(err, ERROR_GENERICO));
         } finally {
             setGuardando(false);
         }
@@ -109,112 +108,110 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onV
 
     if (cargando) {
         return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <Skeleton variant="rounded" height={112} />
+            <Pagina>
+                <Skeleton variant="text" width={200} />
+                <Skeleton variant="text" width={320} height={40} />
                 <Skeleton variant="rounded" height={320} />
-            </Box>
+            </Pagina>
         );
     }
 
     if (errorCarga || !curso) {
         return (
-            <Box>
-                <Button onClick={onVolver} sx={{ mb: 2 }}>← Cursos</Button>
-                <Alert severity="error">{errorCarga ?? 'El curso no existe.'}</Alert>
-            </Box>
+            <Pagina>
+                <Ruta items={[{ label: 'Cursos', onClick: onListado }, { label: 'Secciones' }]} />
+                <Alert severity="error" action={<Button variant="outlined" onClick={onListado}>Volver al listado</Button>}>
+                    {errorCarga ?? 'El curso no existe.'}
+                </Alert>
+            </Pagina>
         );
     }
 
-    const nombre = (lista: IComboItem[], id: string) => lista.find((o) => o.id === id)?.descripcion ?? '(inactivo)';
+    const nombre = (lista: IComboItem[], id: string) => {
+        const n = lista.find((o) => o.id === id)?.descripcion;
+        return n ?? <Inactivo />;
+    };
+    const editando = form.idSeccion !== null;
 
     return (
-        <Box sx={{ maxWidth: 1240, mx: 'auto', display: 'flex', flexDirection: 'column', gap: 3 }}>
-            {/* Encabezado del curso */}
-            <Paper variant="outlined" sx={{ borderRadius: 3, p: 2.5, display: 'flex', flexWrap: 'wrap', gap: 2.5, alignItems: 'center' }}>
-                <Box aria-hidden sx={{
-                    width: 112, height: 72, borderRadius: 2, flex: 'none', bgcolor: colorThumb(curso.slug),
-                    backgroundImage: curso.imagenUrl ? `url("${curso.imagenUrl}")` : undefined,
-                    backgroundSize: 'cover', backgroundPosition: 'center',
-                }} />
-                <Box sx={{ flex: '1 1 320px', minWidth: 0 }}>
-                    <Button size="small" onClick={onVolver} sx={{ px: 0, minWidth: 0, textTransform: 'none' }}>← Cursos</Button>
-                    <Typography variant="h5" fontWeight={600}>{curso.titulo}</Typography>
-                    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 1, alignItems: 'center' }}>
-                        <ChipNeutro label={nombre(categorias, curso.idCategoria)} />
-                        <ChipNeutro label={nombre(niveles, curso.idNivelCurso)} />
-                        <ChipPublicado publicado={curso.publicado} />
-                        <Typography variant="caption" color="text.secondary">
-                            {nombre(instructores, curso.idInstructor)} · {formatDuracion(curso.duracionTotalMin)}
-                        </Typography>
-                    </Box>
+        <Pagina>
+            <Ruta items={[{ label: 'Cursos', onClick: onListado }, { label: curso.titulo }]} />
+
+            <Box component="header" sx={{ mt: -1.5 }}>
+                <Typography component="h1" variant="h1">{curso.titulo}</Typography>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 0.5, fontSize: 14, color: tokens.text2 }}>
+                    {[
+                        nombre(categorias, curso.idCategoria),
+                        nombre(niveles, curso.idNivelCurso),
+                        nombre(instructores, curso.idInstructor),
+                        formatDuracion(curso.duracionTotalMin),
+                    ].map((v, i) => (
+                        <Fragment key={i}><span>{v}</span><span aria-hidden="true">·</span></Fragment>
+                    ))}
+                    <EstadoPunto texto={curso.publicado ? 'Publicado' : 'Borrador'} color={curso.publicado ? 'verde' : 'gris'} />
                 </Box>
-                <CursoTabs actual="secciones" onDatos={onDatos} onSecciones={() => {}} />
-            </Paper>
+            </Box>
+
+            <Pestanas items={[
+                { label: 'Datos generales', activo: false, onClick: onDatos },
+                { label: `Secciones (${secciones.length})`, activo: true, onClick: () => {} },
+            ]} />
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 3, alignItems: 'flex-start' }}>
                 {/* Lista de secciones */}
-                <Paper variant="outlined" sx={{ flex: '999 1 560px', minWidth: 0, borderRadius: 3, overflow: 'hidden' }}>
-                    <Box sx={{ px: 2.5, py: 2, borderBottom: 1, borderColor: 'divider' }}>
-                        <Typography variant="subtitle1" fontWeight={600}>Secciones ({secciones.length})</Typography>
-                    </Box>
-                    <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-                        {secciones.map((s) => (
-                            <Box component="li" key={s.idSeccion} sx={{
-                                display: 'flex', gap: 2, alignItems: 'flex-start', px: 2.5, py: 2,
-                                borderTop: 1, borderColor: '#EDEFF3', '&:first-of-type': { borderTop: 0 },
-                                bgcolor: form.idSeccion === s.idSeccion ? '#F5F7FF' : undefined,
-                            }}>
-                                <Box sx={{
-                                    width: 36, height: 36, borderRadius: 2.5, bgcolor: '#EEF2FE', color: 'primary.main',
-                                    fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none',
+                <Paper variant="outlined" component="section" aria-label="Lista de secciones" sx={{ flex: '999 1 520px', minWidth: 0, overflow: 'hidden' }}>
+                    {secciones.length === 0 ? (
+                        <EstadoVacio titulo="Este curso aún no tiene secciones" texto="Crea la primera con el formulario de la derecha." />
+                    ) : (
+                        <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+                            {secciones.map((s, i) => (
+                                <Box component="li" key={s.idSeccion} sx={{
+                                    display: 'flex', gap: 2, alignItems: 'center', py: 1.5, pr: 1, pl: 2.5,
+                                    borderTop: i === 0 ? 0 : `1px solid ${tokens.borderSoft}`,
+                                    bgcolor: form.idSeccion === s.idSeccion ? tokens.rowActive : undefined,
                                 }}>
-                                    {s.orden}
+                                    <Box component="span" sx={{ width: 24, fontSize: 14, fontWeight: 600, color: tokens.text3, flex: 'none' }}>{s.orden}</Box>
+                                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                                        <Typography variant="body2" fontWeight={500}>{s.titulo}</Typography>
+                                        {s.descripcion && <Typography sx={{ fontSize: 13, color: tokens.text3, mt: 0.25 }}>{s.descripcion}</Typography>}
+                                    </Box>
+                                    <Box sx={{ display: 'flex', whiteSpace: 'nowrap' }}>
+                                        <Button onClick={() => editar(s)}>Editar</Button>
+                                        <MenuAcciones acciones={[{ label: 'Desactivar sección', onClick: () => setADesactivar(s), peligro: true }]} />
+                                    </Box>
                                 </Box>
-                                <Box sx={{ flex: 1, minWidth: 0 }}>
-                                    <Typography fontWeight={600}>{s.titulo}</Typography>
-                                    {s.descripcion && <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>{s.descripcion}</Typography>}
-                                </Box>
-                                <Box sx={{ whiteSpace: 'nowrap' }}>
-                                    <Button size="small" onClick={() => editar(s)}>Editar</Button>
-                                    <Button size="small" color="error" onClick={() => setADesactivar(s)}>Desactivar</Button>
-                                </Box>
-                            </Box>
-                        ))}
-                        {secciones.length === 0 && (
-                            <Box component="li" sx={{ p: 4, textAlign: 'center', color: 'text.secondary' }}>
-                                Este curso aún no tiene secciones. Agrega la primera desde el formulario.
-                            </Box>
-                        )}
-                    </Box>
+                            ))}
+                        </Box>
+                    )}
                 </Paper>
 
-                {/* Formulario lateral */}
-                <Paper component="form" onSubmit={guardar} variant="outlined"
-                    sx={{ flex: '1 1 320px', maxWidth: { md: 400 }, borderRadius: 3, p: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <Typography variant="subtitle1" fontWeight={600}>{form.idSeccion ? 'Editar sección' : 'Nueva sección'}</Typography>
-                    {guardando && <LinearProgress />}
-                    <TextField label="Título *" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })}
-                        placeholder="Ej. Familias paramétricas" slotProps={{ htmlInput: { maxLength: 100 } }} helperText="Máx. 100 · único" />
-                    <TextField label="Descripción" value={form.descripcion} onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
-                        multiline rows={3} slotProps={{ htmlInput: { maxLength: 500 } }} helperText={`${form.descripcion.length}/500`} />
-                    <TextField label="Orden *" type="number" value={form.orden} onChange={(e) => setForm({ ...form, orden: Number(e.target.value) })}
-                        slotProps={{ htmlInput: { min: 1 } }} helperText="Entero mayor que 0" />
-                    <FilaSwitch titulo="Activo" checked={form.activo} onChange={(v) => setForm({ ...form, activo: v })} color="success" />
-                    {error && <Alert severity="error">{error}</Alert>}
-                    <Button type="submit" variant="contained" size="large" disabled={guardando}>
-                        {form.idSeccion ? 'Guardar cambios' : 'Agregar sección'}
-                    </Button>
-                    {form.idSeccion && (
-                        <Button color="inherit" onClick={() => { setError(null); setForm(formNuevo(secciones)); }} disabled={guardando}>
-                            Cancelar edición
+                {/* Panel lateral */}
+                <Paper variant="outlined" component="form" onSubmit={guardar} noValidate
+                    sx={{ flex: '1 1 320px', maxWidth: { md: 380 }, p: 3, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                    <Typography component="h2" variant="h3">{editando ? 'Editar sección' : 'Nueva sección'}</Typography>
+                    <CampoTexto label="Título" value={form.titulo} error={errores.titulo}
+                        onChange={(e) => { setForm({ ...form, titulo: e.target.value }); setErrores({ ...errores, titulo: undefined }); }}
+                        placeholder="Ej. Familias paramétricas" slotProps={{ htmlInput: { maxLength: 100 } }} />
+                    <CampoTexto label="Descripción" opcional value={form.descripcion}
+                        onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
+                        multiline minRows={3} slotProps={{ htmlInput: { maxLength: 500 } }} ayuda={`${form.descripcion.length}/500 caracteres`} />
+                    <CampoTexto label="Posición" type="number" value={form.orden} error={errores.orden}
+                        onChange={(e) => { setForm({ ...form, orden: e.target.value === '' ? '' : Number(e.target.value) }); setErrores({ ...errores, orden: undefined }); }}
+                        slotProps={{ htmlInput: { min: 1 } }} campoSx={{ maxWidth: 140 }} />
+                    {errorGeneral && <Alert severity="error">{errorGeneral}</Alert>}
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+                        {editando && <Button variant="outlined" onClick={() => reiniciar()} disabled={guardando}>Cancelar</Button>}
+                        <Button type="submit" variant="contained" disabled={guardando}>
+                            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Agregar sección'}
                         </Button>
-                    )}
+                    </Box>
                 </Paper>
             </Box>
 
-            <ConfirmarDesactivar
+            <ConfirmarDialog
                 abierto={aDesactivar !== null}
-                nombre={aDesactivar?.titulo ?? ''}
+                titulo={`¿Desactivar “${aDesactivar?.titulo ?? ''}”?`}
+                mensaje="La sección dejará de mostrarse en el curso."
                 onCerrar={() => setADesactivar(null)}
                 onConfirmar={async () => {
                     const s = aDesactivar!;
@@ -222,9 +219,10 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onV
                         idCurso: s.idCurso, titulo: s.titulo, descripcion: s.descripcion, orden: s.orden, activo: false,
                     });
                     const lista = await cargarSecciones();
-                    if (form.idSeccion === s.idSeccion) setForm(formNuevo(lista));
+                    if (form.idSeccion === s.idSeccion) reiniciar(lista);
+                    else setForm((f) => (f.idSeccion ? f : { ...f, orden: siguienteOrden(lista) }));
                 }}
             />
-        </Box>
+        </Pagina>
     );
 };

@@ -1,36 +1,28 @@
-import { use, useMemo, useState, type FormEvent } from 'react';
+import { use, useId, useMemo, useState, type FormEvent } from 'react';
+import Alert from '@mui/material/Alert';
+import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import Dialog from '@mui/material/Dialog';
-import DialogTitle from '@mui/material/DialogTitle';
-import DialogContent from '@mui/material/DialogContent';
-import DialogActions from '@mui/material/DialogActions';
-import TextField from '@mui/material/TextField';
 import MenuItem from '@mui/material/MenuItem';
-import Alert from '@mui/material/Alert';
-import LinearProgress from '@mui/material/LinearProgress';
-import Avatar from '@mui/material/Avatar';
-import Chip from '@mui/material/Chip';
-import Table from '@mui/material/Table';
-import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
-import TableContainer from '@mui/material/TableContainer';
-import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import AddIcon from '@mui/icons-material/Add';
 import VerifiedIcon from '@mui/icons-material/Verified';
 import type { IInstructor, IInstructorBody } from '../interface/ICurso.interface';
 import type { IInstructoresData } from '../api/curso.actions';
 import { getInstructoresData } from '../api/curso.actions';
 import { desactivar, instructorApi } from '../api/CursoApi';
-import { mensajeError, opcional } from '../utils/cursoUtils';
-import { ChipActivo, ConfirmarDesactivar, EncabezadoPagina, FilaSwitch } from '../components/CursoUi';
+import { contarErrores, mensajeError, opcional, statusError, type ErroresCampo } from '../utils/cursoUtils';
+import { Campo, CampoTexto, ConfirmarDialog, FilaSwitch, Inactivo, MenuAcciones } from '../../../shared/ui/ui';
+import { CeldaAcciones, DialogoFormulario, ListadoMaestro } from '../../../shared/ui/maestro';
+import { tokens } from '../../../shared/theme/theme';
 
 interface Props {
     getInstructores: Promise<IInstructoresData>;
 }
+
+type CampoInstructor = 'idUsuario' | 'aniosExperiencia';
 
 const VACIO: IInstructorBody = {
     idUsuario: '', tituloProfesional: '', especialidad: '', numeroColegiatura: '',
@@ -40,15 +32,18 @@ const VACIO: IInstructorBody = {
 
 const Instructores = ({ getInstructores }: Props) => {
     const inicial = use(getInstructores);
+    const usuarioId = useId();
     const [instructores, setInstructores] = useState<IInstructor[]>(inicial.instructores);
     const [usuarios, setUsuarios] = useState(inicial.usuarios);
     const [form, setForm] = useState<{ id: string | null; datos: IInstructorBody } | null>(null);
     const [aDesactivar, setADesactivar] = useState<IInstructor | null>(null);
     const [guardando, setGuardando] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [errores, setErrores] = useState<ErroresCampo<CampoInstructor>>({});
+    const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+    const [errorLista, setErrorLista] = useState<string | null>(null);
 
-    const nombrePorUsuario = useMemo(() => new Map(usuarios.map((u) => [u.id, u.nombre])), [usuarios]);
-    const nombre = (idUsuario: string) => nombrePorUsuario.get(idUsuario) ?? 'Usuario no disponible';
+    const usuarioPorId = useMemo(() => new Map(usuarios.map((u) => [u.id, u])), [usuarios]);
+    const nombre = (idUsuario: string) => usuarioPorId.get(idUsuario)?.nombre ?? 'Usuario no disponible';
 
     const recargar = async () => {
         const d = await getInstructoresData();
@@ -56,17 +51,21 @@ const Instructores = ({ getInstructores }: Props) => {
         setUsuarios(d.usuarios);
     };
 
+    const abrir = (id: string | null, datos: IInstructorBody) => { setErrores({}); setErrorGeneral(null); setForm({ id, datos }); };
+
     const abrirEditar = async (i: IInstructor) => {
-        setError(null);
+        setErrorLista(null);
         try {
-            setForm({ id: i.idInstructor, datos: await instructorApi.obtener(i.idInstructor) });
+            abrir(i.idInstructor, await instructorApi.obtener(i.idInstructor));
         } catch (e) {
-            setError(mensajeError(e, 'No se pudo cargar el instructor.'));
+            setErrorLista(mensajeError(e, 'No se pudo abrir el instructor. Inténtalo nuevamente.'));
         }
     };
 
-    const set = <K extends keyof IInstructorBody>(k: K, v: IInstructorBody[K]) =>
+    const set = <K extends keyof IInstructorBody>(k: K, v: IInstructorBody[K]) => {
         setForm((f) => (f ? { ...f, datos: { ...f.datos, [k]: v } } : f));
+        setErrores((e) => ({ ...e, [k]: undefined }));
+    };
 
     // Usuarios disponibles: activos y que aún no son instructores (más el actual al editar).
     const idEditando = form?.id ?? null;
@@ -76,8 +75,8 @@ const Instructores = ({ getInstructores }: Props) => {
         return usuarios.filter((u) => (u.activo && !usados.has(u.id)) || u.id === idUsuarioActual);
     }, [usuarios, instructores, idEditando, idUsuarioActual]);
 
-    const guardar = async (e: FormEvent) => {
-        e.preventDefault();
+    const guardar = async (ev: FormEvent) => {
+        ev.preventDefault();
         if (!form) return;
         const d = form.datos;
         const anios = d.aniosExperiencia === null || String(d.aniosExperiencia) === '' ? null : Number(d.aniosExperiencia);
@@ -95,18 +94,23 @@ const Instructores = ({ getInstructores }: Props) => {
             verificado       : d.verificado,
             activo           : d.activo,
         };
-        if (!body.idUsuario) return setError('El usuario es obligatorio.');
-        if (anios !== null && (!Number.isInteger(anios) || anios < 0)) return setError('Los años de experiencia deben ser un entero ≥ 0.');
+        const e: ErroresCampo<CampoInstructor> = {};
+        if (!body.idUsuario) e.idUsuario = 'Elige la persona que será instructor.';
+        if (anios !== null && (!Number.isInteger(anios) || anios < 0)) e.aniosExperiencia = 'Usa un número entero (0 o más).';
+        setErrores(e);
+        setErrorGeneral(null);
+        if (contarErrores(e)) return;
 
         setGuardando(true);
-        setError(null);
         try {
             if (form.id) await instructorApi.actualizar(form.id, body);
             else await instructorApi.registrar(body);
             await recargar();
             setForm(null);
         } catch (err) {
-            setError(mensajeError(err, 'No se pudo guardar el instructor.'));
+            const msg = mensajeError(err, 'No se pudo guardar el instructor. Inténtalo nuevamente.');
+            if (statusError(err) === 409) setErrores({ idUsuario: msg });
+            else setErrorGeneral(msg);
         } finally {
             setGuardando(false);
         }
@@ -114,114 +118,107 @@ const Instructores = ({ getInstructores }: Props) => {
 
     return (
         <>
-            <EncabezadoPagina
+            <ListadoMaestro
+                ruta={['Maestros', 'Instructores']}
                 titulo="Instructores"
-                subtitulo="Solo se listan instructores activos."
-                acciones={
-                    <Button variant="contained" startIcon={<AddIcon />} onClick={() => { setError(null); setForm({ id: null, datos: { ...VACIO } }); }}>
-                        Nuevo instructor
-                    </Button>
-                }
-            />
-
-            {error && !form && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
-
-            <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 3 }}>
-                <Table size="small">
-                    <TableHead>
-                        <TableRow>
-                            <TableCell>Instructor</TableCell>
-                            <TableCell>Especialidad</TableCell>
-                            <TableCell>Experiencia</TableCell>
-                            <TableCell>Verificado</TableCell>
-                            <TableCell>Estado</TableCell>
-                            <TableCell align="right">Acciones</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {instructores.map((i) => (
-                            <TableRow key={i.idInstructor} hover>
-                                <TableCell>
-                                    <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-                                        <Avatar src={i.fotoUrl ?? undefined} sx={{ width: 36, height: 36 }}>{nombre(i.idUsuario).charAt(0)}</Avatar>
-                                        <Box>
-                                            <Typography variant="body2" fontWeight={600}>{nombre(i.idUsuario)}</Typography>
-                                            <Typography variant="caption" color="text.secondary">{i.tituloProfesional}</Typography>
-                                        </Box>
+                subtitulo="Personas que dictan los cursos. Cada usuario puede ser instructor una sola vez."
+                textoNuevo="Nuevo instructor"
+                onNuevo={() => abrir(null, { ...VACIO })}
+                encabezados={['Instructor', 'Especialidad', 'Experiencia', '']}
+                total={instructores.length}
+                nombrePlural="instructores"
+                vacio={{ titulo: 'Aún no hay instructores', texto: 'Registra el primero con el botón “Nuevo instructor”.' }}
+                error={errorLista && <Alert severity="error" onClose={() => setErrorLista(null)}>{errorLista}</Alert>}
+                minWidth={760}
+            >
+                {instructores.map((i) => {
+                    const u = usuarioPorId.get(i.idUsuario);
+                    return (
+                        <TableRow key={i.idInstructor} hover>
+                            <TableCell>
+                                <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
+                                    <Avatar src={i.fotoUrl ?? undefined} sx={{ width: 36, height: 36, fontSize: 14, bgcolor: tokens.accentSoft, color: tokens.accentHover }}>
+                                        {nombre(i.idUsuario).charAt(0)}
+                                    </Avatar>
+                                    <Box>
+                                        <Typography variant="body2" fontWeight={500} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                            {u && !u.activo ? <Inactivo>{u.nombre}</Inactivo> : nombre(i.idUsuario)}
+                                            {i.verificado && <VerifiedIcon titleAccess="Verificado" sx={{ fontSize: 16, color: tokens.accent }} />}
+                                        </Typography>
+                                        <Typography variant="caption" component="div">{i.tituloProfesional || '—'}</Typography>
                                     </Box>
-                                </TableCell>
-                                <TableCell>{i.especialidad}</TableCell>
-                                <TableCell>{i.aniosExperiencia != null ? `${i.aniosExperiencia} años` : '—'}</TableCell>
-                                <TableCell>
-                                    {i.verificado
-                                        ? <Chip size="small" icon={<VerifiedIcon />} label="Verificado" color="primary" variant="outlined" />
-                                        : <Typography variant="caption" color="text.secondary">No</Typography>}
-                                </TableCell>
-                                <TableCell><ChipActivo activo={i.activo} /></TableCell>
-                                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                    <Button size="small" onClick={() => abrirEditar(i)}>Editar</Button>
-                                    <Button size="small" color="error" onClick={() => setADesactivar(i)}>Desactivar</Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                        {instructores.length === 0 && (
-                            <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4, color: 'text.secondary' }}>No hay instructores registrados.</TableCell></TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </TableContainer>
+                                </Box>
+                            </TableCell>
+                            <TableCell sx={{ color: tokens.textMuted }}>{i.especialidad || '—'}</TableCell>
+                            <TableCell sx={{ color: tokens.textMuted }}>{i.aniosExperiencia != null ? `${i.aniosExperiencia} años` : '—'}</TableCell>
+                            <CeldaAcciones>
+                                <Button onClick={() => abrirEditar(i)}>Editar</Button>
+                                <MenuAcciones acciones={[{ label: 'Desactivar instructor', onClick: () => setADesactivar(i), peligro: true }]} />
+                            </CeldaAcciones>
+                        </TableRow>
+                    );
+                })}
+            </ListadoMaestro>
 
-            <Dialog open={form !== null} onClose={guardando ? undefined : () => setForm(null)} maxWidth="md" fullWidth>
+            <DialogoFormulario
+                abierto={form !== null}
+                titulo={form?.id ? 'Editar instructor' : 'Nuevo instructor'}
+                onCerrar={() => setForm(null)}
+                onSubmit={guardar}
+                guardando={guardando}
+                textoGuardar={form?.id ? 'Guardar cambios' : 'Registrar instructor'}
+                errorGeneral={errorGeneral}
+                maxWidth="md"
+            >
                 {form && (
-                    <Box component="form" onSubmit={guardar}>
-                        <DialogTitle>{form.id ? 'Editar instructor' : 'Nuevo instructor'}</DialogTitle>
-                        <DialogContent sx={{ pt: '8px !important' }}>
-                            {guardando && <LinearProgress sx={{ mb: 2 }} />}
-                            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                                <TextField select label="Usuario *" value={form.datos.idUsuario} onChange={(e) => set('idUsuario', e.target.value)}
-                                    helperText="Un usuario solo puede ser instructor una vez" sx={{ gridColumn: { sm: '1 / -1' } }}>
-                                    <MenuItem value="" disabled>Selecciona…</MenuItem>
-                                    {opcionesUsuario.map((u) => (
-                                        <MenuItem key={u.id} value={u.id}>{u.nombre}{!u.activo && ' (inactivo)'}</MenuItem>
-                                    ))}
-                                </TextField>
-                                <TextField label="Título profesional" value={form.datos.tituloProfesional ?? ''} onChange={(e) => set('tituloProfesional', e.target.value)}
-                                    slotProps={{ htmlInput: { maxLength: 150 } }} />
-                                <TextField label="Especialidad" value={form.datos.especialidad ?? ''} onChange={(e) => set('especialidad', e.target.value)}
-                                    slotProps={{ htmlInput: { maxLength: 150 } }} />
-                                <TextField label="N° de colegiatura" value={form.datos.numeroColegiatura ?? ''} onChange={(e) => set('numeroColegiatura', e.target.value)}
-                                    slotProps={{ htmlInput: { maxLength: 20 } }} />
-                                <TextField label="Años de experiencia" type="number" value={form.datos.aniosExperiencia ?? ''}
-                                    onChange={(e) => set('aniosExperiencia', e.target.value === '' ? null : Number(e.target.value))}
-                                    slotProps={{ htmlInput: { min: 0 } }} />
-                                <TextField label="Biografía corta" value={form.datos.biografiaCorta ?? ''} onChange={(e) => set('biografiaCorta', e.target.value)}
-                                    multiline rows={2} slotProps={{ htmlInput: { maxLength: 300 } }} helperText={`${(form.datos.biografiaCorta ?? '').length}/300`}
-                                    sx={{ gridColumn: { sm: '1 / -1' } }} />
-                                <TextField label="Biografía" value={form.datos.biografia ?? ''} onChange={(e) => set('biografia', e.target.value)}
-                                    multiline rows={5} slotProps={{ htmlInput: { maxLength: 10000 } }} helperText={`${(form.datos.biografia ?? '').length}/10000`}
-                                    sx={{ gridColumn: { sm: '1 / -1' } }} />
-                                <TextField label="URL de foto" type="url" value={form.datos.fotoUrl ?? ''} onChange={(e) => set('fotoUrl', e.target.value)}
-                                    slotProps={{ htmlInput: { maxLength: 500 } }} />
-                                <TextField label="LinkedIn" type="url" value={form.datos.linkedinUrl ?? ''} onChange={(e) => set('linkedinUrl', e.target.value)}
-                                    slotProps={{ htmlInput: { maxLength: 500 } }} />
-                                <TextField label="Portafolio" type="url" value={form.datos.portafolioUrl ?? ''} onChange={(e) => set('portafolioUrl', e.target.value)}
-                                    slotProps={{ htmlInput: { maxLength: 500 } }} sx={{ gridColumn: { sm: '1 / -1' } }} />
-                                <FilaSwitch titulo="Verificado" checked={form.datos.verificado} onChange={(v) => set('verificado', v)} />
-                                <FilaSwitch titulo="Activo" checked={form.datos.activo} onChange={(v) => set('activo', v)} color="success" />
-                            </Box>
-                            {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
-                        </DialogContent>
-                        <DialogActions>
-                            <Button color="inherit" onClick={() => setForm(null)} disabled={guardando}>Cancelar</Button>
-                            <Button type="submit" variant="contained" disabled={guardando}>{form.id ? 'Guardar cambios' : 'Registrar'}</Button>
-                        </DialogActions>
+                    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2.5 }}>
+                        <Campo label="Persona" htmlFor={usuarioId} error={errores.idUsuario} sx={{ gridColumn: '1 / -1' }}
+                            ayuda="Solo aparecen usuarios activos que aún no son instructores.">
+                            <TextField id={usuarioId} select fullWidth value={form.datos.idUsuario} error={!!errores.idUsuario}
+                                onChange={(e) => set('idUsuario', e.target.value)} slotProps={{ select: { displayEmpty: true } }}>
+                                <MenuItem value="" disabled><Box component="span" sx={{ color: tokens.text3 }}>Selecciona</Box></MenuItem>
+                                {opcionesUsuario.map((u) => (
+                                    <MenuItem key={u.id} value={u.id}>{u.activo ? u.nombre : <Inactivo>{u.nombre}</Inactivo>}</MenuItem>
+                                ))}
+                            </TextField>
+                        </Campo>
+                        <CampoTexto label="Título profesional" opcional value={form.datos.tituloProfesional ?? ''}
+                            onChange={(e) => set('tituloProfesional', e.target.value)} placeholder="Ej. Arquitecta" slotProps={{ htmlInput: { maxLength: 150 } }} />
+                        <CampoTexto label="Especialidad" opcional value={form.datos.especialidad ?? ''}
+                            onChange={(e) => set('especialidad', e.target.value)} placeholder="Ej. Modelado BIM" slotProps={{ htmlInput: { maxLength: 150 } }} />
+                        <CampoTexto label="N.° de colegiatura" opcional value={form.datos.numeroColegiatura ?? ''}
+                            onChange={(e) => set('numeroColegiatura', e.target.value)} placeholder="Ej. CAP-12345" slotProps={{ htmlInput: { maxLength: 20 } }} />
+                        <CampoTexto label="Años de experiencia" opcional type="number" value={form.datos.aniosExperiencia ?? ''}
+                            onChange={(e) => set('aniosExperiencia', e.target.value === '' ? null : Number(e.target.value))}
+                            error={errores.aniosExperiencia} slotProps={{ htmlInput: { min: 0 } }} />
+                        <CampoTexto label="Biografía corta" opcional value={form.datos.biografiaCorta ?? ''}
+                            onChange={(e) => set('biografiaCorta', e.target.value)} multiline minRows={2}
+                            slotProps={{ htmlInput: { maxLength: 300 } }} ayuda={`${(form.datos.biografiaCorta ?? '').length}/300 caracteres`}
+                            campoSx={{ gridColumn: '1 / -1' }} />
+                        <CampoTexto label="Biografía completa" opcional value={form.datos.biografia ?? ''}
+                            onChange={(e) => set('biografia', e.target.value)} multiline minRows={4}
+                            slotProps={{ htmlInput: { maxLength: 10000 } }} campoSx={{ gridColumn: '1 / -1' }} />
+                        <CampoTexto label="Foto" opcional type="url" value={form.datos.fotoUrl ?? ''}
+                            onChange={(e) => set('fotoUrl', e.target.value)} placeholder="https://…/foto.jpg" slotProps={{ htmlInput: { maxLength: 500 } }} />
+                        <CampoTexto label="LinkedIn" opcional type="url" value={form.datos.linkedinUrl ?? ''}
+                            onChange={(e) => set('linkedinUrl', e.target.value)} placeholder="https://linkedin.com/in/…" slotProps={{ htmlInput: { maxLength: 500 } }} />
+                        <CampoTexto label="Portafolio" opcional type="url" value={form.datos.portafolioUrl ?? ''}
+                            onChange={(e) => set('portafolioUrl', e.target.value)} placeholder="https://…" slotProps={{ htmlInput: { maxLength: 500 } }}
+                            campoSx={{ gridColumn: '1 / -1' }} />
+                        <Box sx={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                            <FilaSwitch titulo="Perfil verificado" ayuda="Marca si ya revisaste sus credenciales."
+                                checked={form.datos.verificado} onChange={(v) => set('verificado', v)} />
+                            <FilaSwitch titulo="Instructor activo" ayuda="Si lo desactivas, ya no se podrá asignar a cursos."
+                                checked={form.datos.activo} onChange={(v) => set('activo', v)} />
+                        </Box>
                     </Box>
                 )}
-            </Dialog>
+            </DialogoFormulario>
 
-            <ConfirmarDesactivar
+            <ConfirmarDialog
                 abierto={aDesactivar !== null}
-                nombre={aDesactivar ? nombre(aDesactivar.idUsuario) : ''}
+                titulo={`¿Desactivar a “${aDesactivar ? nombre(aDesactivar.idUsuario) : ''}”?`}
+                mensaje="Ya no se podrá asignar a cursos. Los cursos que dicta lo mostrarán como inactivo."
                 onCerrar={() => setADesactivar(null)}
                 onConfirmar={async () => {
                     await desactivar(instructorApi, aDesactivar!.idInstructor);

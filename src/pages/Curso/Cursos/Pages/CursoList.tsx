@@ -14,9 +14,10 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
-import type { ICurso, ICursosData } from '../../interface/ICurso.interface';
-import { colorThumb, formatDuracion, formatFecha } from '../../utils/cursoUtils';
-import { ChipNeutro, ChipPublicado, EncabezadoPagina } from '../../components/CursoUi';
+import type { IComboItem, ICurso, ICursosData } from '../../interface/ICurso.interface';
+import { formatDuracion, formatFecha } from '../../utils/cursoUtils';
+import { EncabezadoPagina, EstadoPunto, EstadoVacio, Inactivo, MenuAcciones, Pagina, Ruta } from '../../../../shared/ui/ui';
+import { tokens } from '../../../../shared/theme/theme';
 
 interface Props {
     data        : ICursosData;
@@ -26,19 +27,28 @@ interface Props {
     onDesactivar: (curso: ICurso) => void;
 }
 
-type FiltroEstado = 'todos' | 'publicado' | 'borrador';
+type FiltroEstado = '' | 'pub' | 'bor';
 
-const Inactivo = () => (
-    <Typography component="span" variant="body2" sx={{ color: '#9A4A00' }}>— <small>(inactivo)</small></Typography>
+/** Select de filtro con la opción "Todas…" visible cuando está vacío. */
+const Filtro = ({ etiqueta, todos, value, onChange, opciones }: {
+    etiqueta: string; todos: string; value: string; onChange: (v: string) => void; opciones: { value: string; label: string }[];
+}) => (
+    <TextField select value={value} onChange={(e) => onChange(e.target.value)} sx={{ minWidth: 190 }}
+        slotProps={{ select: { displayEmpty: true, inputProps: { 'aria-label': etiqueta } } }}>
+        <MenuItem value="">{todos}</MenuItem>
+        {opciones.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+    </TextField>
 );
+
+const aOpciones = (combo: IComboItem[]) => combo.map((c) => ({ value: c.id, label: c.descripcion }));
 
 export const CursoList = ({ data, onNuevo, onEditar, onSecciones, onDesactivar }: Props) => {
     const [q, setQ] = useState('');
-    const [fCategoria, setFCategoria] = useState('');
-    const [fNivel, setFNivel] = useState('');
-    const [fEstado, setFEstado] = useState<FiltroEstado>('todos');
+    const [fCat, setFCat] = useState('');
+    const [fNiv, setFNiv] = useState('');
+    const [fEst, setFEst] = useState<FiltroEstado>('');
 
-    // Los nombres se cruzan con los combos (solo activos): si no está, el registro asociado está inactivo.
+    // Los nombres se cruzan con los combos (solo activos): si el id no está, el registro asociado está inactivo.
     const mapas = useMemo(() => ({
         categoria : new Map(data.categorias.map((c) => [c.id, c.descripcion])),
         nivel     : new Map(data.niveles.map((n) => [n.id, n.descripcion])),
@@ -49,71 +59,53 @@ export const CursoList = ({ data, onNuevo, onEditar, onSecciones, onDesactivar }
         const texto = q.trim().toLowerCase();
         return data.cursos.filter((c) =>
             (!texto || c.titulo.toLowerCase().includes(texto) || c.slug.includes(texto)) &&
-            (!fCategoria || c.idCategoria === fCategoria) &&
-            (!fNivel || c.idNivelCurso === fNivel) &&
-            (fEstado === 'todos' || (fEstado === 'publicado') === c.publicado),
+            (!fCat || c.idCategoria === fCat) &&
+            (!fNiv || c.idNivelCurso === fNiv) &&
+            (!fEst || (fEst === 'pub') === c.publicado),
         );
-    }, [data.cursos, q, fCategoria, fNivel, fEstado]);
+    }, [data.cursos, q, fCat, fNiv, fEst]);
 
-    const publicados = data.cursos.filter((c) => c.publicado).length;
-    const minutos = data.cursos.reduce((s, c) => s + (c.duracionTotalMin || 0), 0);
-    const stats = [
-        { label: 'Cursos activos', value: data.cursos.length },
-        { label: 'Publicados', value: publicados },
-        { label: 'Borradores', value: data.cursos.length - publicados },
-        { label: 'Horas de contenido', value: `${Math.round(minutos / 60)} h` },
-    ];
+    const hayFiltros = !!(q || fCat || fNiv || fEst);
+    const limpiar = () => { setQ(''); setFCat(''); setFNiv(''); setFEst(''); };
 
     return (
-        <>
-            <EncabezadoPagina
-                titulo="Cursos"
-                subtitulo="Solo se listan cursos activos."
-                acciones={<Button variant="contained" size="large" startIcon={<AddIcon />} onClick={onNuevo}>Nuevo curso</Button>}
-            />
-
-            <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'repeat(2, 1fr)', md: 'repeat(4, 1fr)' }, gap: 2, mb: 3 }}>
-                {stats.map((s) => (
-                    <Paper key={s.label} variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-                        <Typography variant="caption" color="text.secondary">{s.label}</Typography>
-                        <Typography variant="h5" fontWeight={600}>{s.value}</Typography>
-                    </Paper>
-                ))}
+        <Pagina>
+            <Ruta items={[{ label: 'Maestros' }, { label: 'Cursos' }]} />
+            <Box sx={{ mt: -1.5 }}>
+                <EncabezadoPagina
+                    titulo="Cursos"
+                    subtitulo="Crea y administra los cursos que verán los alumnos."
+                    accion={<Button variant="contained" startIcon={<AddIcon />} onClick={onNuevo}>Nuevo curso</Button>}
+                />
             </Box>
 
-            <Paper variant="outlined" sx={{ borderRadius: 3, overflow: 'hidden' }}>
-                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, p: 2, borderBottom: 1, borderColor: 'divider', alignItems: 'center' }}>
+            <Paper variant="outlined">
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, p: 2, borderBottom: `1px solid ${tokens.border}` }}>
                     <TextField
-                        size="small" placeholder="Buscar por título o slug" value={q} onChange={(e) => setQ(e.target.value)}
-                        sx={{ flex: '1 1 260px' }}
-                        slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> } }}
+                        type="search" placeholder="Buscar por título" value={q} onChange={(e) => setQ(e.target.value)}
+                        sx={{ flex: '1 1 280px' }}
+                        slotProps={{
+                            htmlInput: { 'aria-label': 'Buscar cursos' },
+                            input: { startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" sx={{ color: tokens.text3 }} /></InputAdornment> },
+                        }}
                     />
-                    <TextField select size="small" label="Categoría" value={fCategoria} onChange={(e) => setFCategoria(e.target.value)} sx={{ minWidth: 160 }}>
-                        <MenuItem value="">Todas</MenuItem>
-                        {data.categorias.map((c) => <MenuItem key={c.id} value={c.id}>{c.descripcion}</MenuItem>)}
-                    </TextField>
-                    <TextField select size="small" label="Nivel" value={fNivel} onChange={(e) => setFNivel(e.target.value)} sx={{ minWidth: 140 }}>
-                        <MenuItem value="">Todos</MenuItem>
-                        {data.niveles.map((n) => <MenuItem key={n.id} value={n.id}>{n.descripcion}</MenuItem>)}
-                    </TextField>
-                    <TextField select size="small" label="Estado" value={fEstado} onChange={(e) => setFEstado(e.target.value as FiltroEstado)} sx={{ minWidth: 140 }}>
-                        <MenuItem value="todos">Todos</MenuItem>
-                        <MenuItem value="publicado">Publicado</MenuItem>
-                        <MenuItem value="borrador">Borrador</MenuItem>
-                    </TextField>
+                    <Filtro etiqueta="Categoría" todos="Todas las categorías" value={fCat} onChange={setFCat} opciones={aOpciones(data.categorias)} />
+                    <Filtro etiqueta="Nivel" todos="Todos los niveles" value={fNiv} onChange={setFNiv} opciones={aOpciones(data.niveles)} />
+                    <Filtro etiqueta="Estado" todos="Todos los estados" value={fEst} onChange={(v) => setFEst(v as FiltroEstado)}
+                        opciones={[{ value: 'pub', label: 'Publicado' }, { value: 'bor', label: 'Borrador' }]} />
                 </Box>
 
                 <TableContainer>
-                    <Table sx={{ minWidth: 980 }}>
+                    <Table sx={{ minWidth: 900 }}>
                         <TableHead>
-                            <TableRow sx={{ bgcolor: '#FAFBFC', '& th': { color: 'text.secondary', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' } }}>
+                            <TableRow>
                                 <TableCell>Curso</TableCell>
                                 <TableCell>Categoría</TableCell>
                                 <TableCell>Nivel</TableCell>
                                 <TableCell>Instructor</TableCell>
                                 <TableCell>Duración</TableCell>
                                 <TableCell>Estado</TableCell>
-                                <TableCell align="right">Acciones</TableCell>
+                                <TableCell align="right"><Box component="span" sx={visuallyHidden}>Acciones</Box></TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -124,43 +116,38 @@ export const CursoList = ({ data, onNuevo, onEditar, onSecciones, onDesactivar }
                                 return (
                                     <TableRow key={c.idCurso} hover>
                                         <TableCell>
-                                            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-                                                <Box aria-hidden sx={{
-                                                    width: 56, height: 40, borderRadius: 1.5, flex: 'none',
-                                                    bgcolor: colorThumb(c.slug),
-                                                    backgroundImage: c.imagenUrl ? `url("${c.imagenUrl}")` : undefined,
-                                                    backgroundSize: 'cover', backgroundPosition: 'center',
-                                                }} />
-                                                <Box sx={{ minWidth: 0 }}>
-                                                    <Typography variant="body2" fontWeight={600}>{c.titulo}</Typography>
-                                                    <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'monospace' }}>/{c.slug}</Typography>
-                                                </Box>
-                                            </Box>
+                                            <Typography variant="body2" fontWeight={500}>{c.titulo}</Typography>
+                                            <Typography variant="caption" component="div" sx={{ mt: 0.25 }}>{c.slug}</Typography>
                                         </TableCell>
-                                        <TableCell>{categoria ?? <Inactivo />}</TableCell>
-                                        <TableCell>{nivel ? <ChipNeutro label={nivel} /> : <Inactivo />}</TableCell>
-                                        <TableCell>{instructor ?? <Inactivo />}</TableCell>
-                                        <TableCell>{formatDuracion(c.duracionTotalMin)}</TableCell>
+                                        <TableCell sx={{ color: tokens.textMuted }}>{categoria ?? <Inactivo />}</TableCell>
+                                        <TableCell sx={{ color: tokens.textMuted }}>{nivel ?? <Inactivo />}</TableCell>
+                                        <TableCell sx={{ color: tokens.textMuted }}>{instructor ?? <Inactivo />}</TableCell>
+                                        <TableCell sx={{ color: tokens.textMuted, whiteSpace: 'nowrap' }}>{formatDuracion(c.duracionTotalMin)}</TableCell>
                                         <TableCell>
-                                            <ChipPublicado publicado={c.publicado} />
-                                            {c.publicado && c.fechaPublicacion && (
-                                                <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
-                                                    Publicado {formatFecha(c.fechaPublicacion)}
-                                                </Typography>
-                                            )}
+                                            <EstadoPunto texto={c.publicado ? 'Publicado' : 'Borrador'} color={c.publicado ? 'verde' : 'gris'} />
+                                            <Typography variant="caption" component="div" sx={{ mt: 0.25 }}>
+                                                {c.publicado ? (c.fechaPublicacion ? `desde ${formatFecha(c.fechaPublicacion)}` : '') : 'Sin publicar'}
+                                            </Typography>
                                         </TableCell>
-                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                                            <Button size="small" onClick={() => onEditar(c)}>Editar</Button>
-                                            <Button size="small" onClick={() => onSecciones(c)}>Secciones</Button>
-                                            <Button size="small" color="error" onClick={() => onDesactivar(c)}>Desactivar</Button>
+                                        <TableCell align="right" sx={{ whiteSpace: 'nowrap', py: 1 }}>
+                                            <Button onClick={() => onEditar(c)}>Editar</Button>
+                                            <MenuAcciones acciones={[
+                                                { label: 'Gestionar secciones', onClick: () => onSecciones(c) },
+                                                { label: 'Desactivar curso', onClick: () => onDesactivar(c), peligro: true },
+                                            ]} />
                                         </TableCell>
                                     </TableRow>
                                 );
                             })}
                             {filas.length === 0 && (
                                 <TableRow>
-                                    <TableCell colSpan={7} align="center" sx={{ py: 5, color: 'text.secondary' }}>
-                                        {data.cursos.length === 0 ? 'Aún no hay cursos registrados.' : 'Ningún curso coincide con los filtros.'}
+                                    <TableCell colSpan={7} sx={{ borderBottom: 0 }}>
+                                        {hayFiltros ? (
+                                            <EstadoVacio titulo="No hay cursos que coincidan" texto="Prueba con otro término o quita los filtros."
+                                                accion={<Button variant="outlined" onClick={limpiar}>Quitar filtros</Button>} />
+                                        ) : (
+                                            <EstadoVacio titulo="Aún no hay cursos" texto="Crea el primero con el botón “Nuevo curso”." />
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             )}
@@ -168,12 +155,12 @@ export const CursoList = ({ data, onNuevo, onEditar, onSecciones, onDesactivar }
                     </Table>
                 </TableContainer>
 
-                <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider' }}>
-                    <Typography variant="caption" color="text.secondary">
-                        {filas.length} de {data.cursos.length} cursos activos
-                    </Typography>
+                <Box sx={{ px: 2, py: 1.5, borderTop: `1px solid ${tokens.border}`, fontSize: 13, color: tokens.text3 }}>
+                    Mostrando {filas.length} de {data.cursos.length} cursos activos
                 </Box>
             </Paper>
-        </>
+        </Pagina>
     );
 };
+
+const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' } as const;

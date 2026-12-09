@@ -1,12 +1,13 @@
 import { createApiInstance } from '../../../shared/api/tareoApi';
 import type {
     ICategoriaCurso, ICategoriaCursoBody, IComboItem, ICurso, ICursoBody, ICursoDetalle,
+    ICursoDetalleCompra, ICursoDetalleCompraBody, ICursoSeccionesCombo,
     IInstructor, IInstructorBody, INivelCurso, INivelCursoBody, ISeccion, ISeccionBody,
 } from '../interface/ICurso.interface';
 
 /**
  * Todos los maestros de CURSO siguen el mismo patrón:
- *   GET  {ruta}/listar   → array (solo activos)
+ *   GET  {ruta}/listar   → array (solo activos; detalles-compra trae todos)
  *   GET  {ruta}?id=      → detalle (sin id)
  *   POST {ruta}          → 201 sin body
  *   PUT  {ruta}?id=      → 204 sin body
@@ -29,6 +30,14 @@ export const categoriaCursoApi = crearCrud<ICategoriaCurso, ICategoriaCursoBody,
 export const instructorApi = crearCrud<IInstructor, IInstructorBody, IInstructorBody>('/api/curso/instructores');
 export const cursoApi = crearCrud<ICurso, ICursoDetalle, ICursoBody>('/api/curso/cursos');
 export const seccionApi = crearCrud<ISeccion, ISeccionBody, ISeccionBody>('/api/curso/secciones');
+
+const RUTA_DETALLE_COMPRA = '/api/curso/detalles-compra';
+const detalleCompraHttp = createApiInstance(RUTA_DETALLE_COMPRA);
+export const detalleCompraApi = {
+    ...crearCrud<ICursoDetalleCompra, ICursoDetalleCompraBody, ICursoDetalleCompraBody>(RUTA_DETALLE_COMPRA),
+    comboCursos  : async () => (await detalleCompraHttp.get<ICursoSeccionesCombo[]>('/combo-cursos')).data,
+    comboUsuarios: async () => (await detalleCompraHttp.get<IComboItem[]>('/combo-usuarios')).data,
+};
 
 /** Desactivar = leer el detalle y hacer PUT con activo=false. */
 export async function desactivar<TBody extends { activo: boolean }>(
