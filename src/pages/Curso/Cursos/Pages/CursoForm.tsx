@@ -8,11 +8,15 @@ import Skeleton from '@mui/material/Skeleton';
 import type { IComboItem, ICursoBody } from '../../interface/ICurso.interface';
 import { categoriaCursoApi, cursoApi, instructorApi, nivelCursoApi } from '../../api/CursoApi';
 import {
-    contarErrores, formatDuracion, formatFecha, mensajeError, opcional, slugify, SLUG_REGEX, statusError,
+    contarErrores, esUrlValida, formatDuracion, formatFecha, mensajeError, opcional, slugify, SLUG_REGEX, statusError,
     type ErroresCampo,
 } from '../../utils/cursoUtils';
 import { Campo, CampoTexto, EncabezadoPagina, FilaSwitch, Pagina, Pestanas, Ruta, Tarjeta } from '../../../../shared/ui/ui';
 import { tokens } from '../../../../shared/theme/theme';
+import { SelectorArchivoVideo, VideoCloudflare } from '../../components/VideoCloudflare';
+import type { IEstadoVideo } from '../../api/VideoApi';
+import { CampoImagen } from '../../components/CampoImagen';
+import { subirImagen } from '../../api/ImagenApi';
 
 interface Props {
     idCurso    : string | null;           // null = nuevo
@@ -26,7 +30,7 @@ interface Combos {
     instructores: IComboItem[];
 }
 
-type CampoCurso = 'titulo' | 'slug' | 'idCategoria' | 'idNivelCurso' | 'idInstructor' | 'duracionTotalMin';
+type CampoCurso = 'titulo' | 'slug' | 'idCategoria' | 'idNivelCurso' | 'idInstructor' | 'duracionTotalMin' | 'videoPromoUrl';
 
 const VACIO: ICursoBody = {
     idCategoria: '', idNivelCurso: '', idInstructor: '',
@@ -68,7 +72,7 @@ const SelectCombo = ({ label, value, opciones, onChange, error }: {
     );
 };
 
-export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
+export const CursoForm = ({ idCurso, onListado: irAlListado, onSecciones: irASecciones }: Props) => {
     // Tras registrar, el formulario pasa a modo edición con el id del curso creado.
     const [idActual, setIdActual] = useState<string | null>(idCurso);
     const esNuevo = idActual === null;
@@ -83,6 +87,18 @@ export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
     const [errores, setErrores] = useState<ErroresCampo<CampoCurso>>({});
     const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
     const [guardado, setGuardado] = useState(false);
+    const [videoCF, setVideoCF] = useState<IEstadoVideo | null>(null);
+    const [subiendoVideo, setSubiendoVideo] = useState(false);
+    // MP4 elegido en "Nuevo curso": se sube en cuanto el curso se crea.
+    const [archivoNuevo, setArchivoNuevo] = useState<File | null>(null);
+    const [archivoInicial, setArchivoInicial] = useState<File | null>(null);
+    // Portada elegida en "Nuevo curso": se sube a R2 en cuanto el curso se crea.
+    const [portadaNueva, setPortadaNueva] = useState<File | null>(null);
+
+    // Salir de la pantalla cancela la subida del video en curso: se pide confirmación.
+    const puedeSalir = () => !subiendoVideo || window.confirm('Se está subiendo el video promocional. Si sales ahora, la subida se cancelará. ¿Salir de todos modos?');
+    const onListado = () => { if (puedeSalir()) irAlListado(); };
+    const onSecciones = (id: string) => { if (puedeSalir()) irASecciones(id); };
 
     // Combos (solo activos) + detalle del curso al abrir el formulario.
     useEffect(() => {
@@ -137,6 +153,8 @@ export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
         if (!b.idInstructor) e.idInstructor = 'Elige un instructor.';
         else if (!activoEn(combos.instructores, b.idInstructor)) e.idInstructor = 'El instructor actual está inactivo. Elige uno activo.';
         if (!Number.isInteger(b.duracionTotalMin) || b.duracionTotalMin < 0) e.duracionTotalMin = 'Ingresa un número entero de minutos (0 o más).';
+        // Con video en Cloudflare la API ignora este campo: no se valida.
+        if (!videoCF?.tieneVideo && b.videoPromoUrl && !esUrlValida(b.videoPromoUrl)) e.videoPromoUrl = 'Pega una URL completa que empiece con https://';
         return e;
     };
 
@@ -147,8 +165,8 @@ export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
             slug            : datos.slug.trim().toLowerCase(),
             descripcionCorta: opcional(datos.descripcionCorta),
             descripcion     : opcional(datos.descripcion),
-            imagenUrl       : opcional(datos.imagenUrl),
-            videoPromoUrl   : opcional(datos.videoPromoUrl),
+            imagenUrl       : esNuevo && portadaNueva ? null : opcional(datos.imagenUrl),
+            videoPromoUrl   : esNuevo && archivoNuevo ? null : opcional(datos.videoPromoUrl),
             duracionTotalMin: Number(datos.duracionTotalMin),
         };
         const e = validar(body);
@@ -165,7 +183,21 @@ export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
                 await cursoApi.registrar(body);
                 // POST no devuelve el registro: se ubica por slug (único) para habilitar "Agregar secciones".
                 const creado = (await cursoApi.listar()).find((c) => c.slug === body.slug);
-                if (creado) setIdActual(creado.idCurso);
+                if (creado) {
+                    if (archivoNuevo) setArchivoInicial(archivoNuevo);
+                    setArchivoNuevo(null);
+                    setIdActual(creado.idCurso);
+                    if (portadaNueva) {
+                        try {
+                            const url = await subirImagen('curso', creado.idCurso, portadaNueva);
+                            setDatos((d) => ({ ...d, imagenUrl: url }));
+                            setPortadaNueva(null);
+                        } catch (errImg) {
+                            setPortadaNueva(null);
+                            setErrorGeneral(`El curso se guardó, pero no se pudo subir la portada: ${errImg instanceof Error ? errImg.message : 'inténtalo de nuevo'}`);
+                        }
+                    }
+                }
             }
             setTituloGuardado(body.titulo);
             setSlugTocado(true);
@@ -266,11 +298,24 @@ export const CursoForm = ({ idCurso, onListado, onSecciones }: Props) => {
             </Tarjeta>
 
             <Tarjeta titulo="Imagen y video">
-                <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 2 }}>
-                    <CampoTexto label="Imagen de portada" opcional type="url" value={datos.imagenUrl ?? ''} onChange={(e) => set('imagenUrl', e.target.value)}
-                        placeholder="https://…/portada.jpg" slotProps={{ htmlInput: { maxLength: 500 } }} ayuda="Pega la URL de la imagen" />
-                    <CampoTexto label="Video promocional" opcional type="url" value={datos.videoPromoUrl ?? ''} onChange={(e) => set('videoPromoUrl', e.target.value)}
-                        placeholder="https://…/promo.mp4" slotProps={{ htmlInput: { maxLength: 500 } }} ayuda="Pega la URL del video" />
+                {/* La portada se sube a R2; la API la guarda en el curso (el imagenUrl del PUT se ignora). */}
+                <CampoImagen label="Imagen de portada" tipo="curso" id={idActual} url={opcional(datos.imagenUrl)}
+                    onSubida={(url) => setDatos((d) => ({ ...d, imagenUrl: url }))}
+                    pendiente={portadaNueva} onPendiente={setPortadaNueva} />
+                <Box sx={{ borderTop: `1px solid ${tokens.borderSoft}`, pt: 2.5, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                    {esNuevo ? (
+                        <SelectorArchivoVideo label="Video promocional" archivo={archivoNuevo} onCambio={setArchivoNuevo} />
+                    ) : (
+                        <VideoCloudflare key={idActual} tipo="curso" id={idActual!} label="Video promocional"
+                            onCambio={setVideoCF} onOcupado={setSubiendoVideo} archivoInicial={archivoInicial} />
+                    )}
+                    {/* Con video en Cloudflare, la API ignora videoPromoUrl en el PUT: se gestiona con "Subir video". */}
+                    {!videoCF?.tieneVideo && !(esNuevo && archivoNuevo) && (
+                        <CampoTexto label="O pega la URL del video promocional" opcional type="url" value={datos.videoPromoUrl ?? ''} onChange={(e) => set('videoPromoUrl', e.target.value)}
+                            error={errores.videoPromoUrl}
+                            placeholder="https://…/promo.mp4" slotProps={{ htmlInput: { maxLength: 500 } }}
+                            ayuda="Solo si el video ya está publicado en otro sitio." />
+                    )}
                 </Box>
             </Tarjeta>
 

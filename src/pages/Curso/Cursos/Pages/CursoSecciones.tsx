@@ -5,13 +5,19 @@ import Typography from '@mui/material/Typography';
 import Button from '@mui/material/Button';
 import Alert from '@mui/material/Alert';
 import Skeleton from '@mui/material/Skeleton';
+import Link from '@mui/material/Link';
+import OndemandVideoOutlined from '@mui/icons-material/OndemandVideoOutlined';
 import type { IComboItem, ICursoDetalle, ISeccion, ISeccionBody } from '../../interface/ICurso.interface';
 import { cursoApi, seccionApi } from '../../api/CursoApi';
-import { formatDuracion, mensajeError, opcional, siguienteOrden, type ErroresCampo } from '../../utils/cursoUtils';
+import { esUrlValida, formatDuracion, mensajeError, opcional, siguienteOrden, type ErroresCampo } from '../../utils/cursoUtils';
 import {
     CampoTexto, ConfirmarDialog, EstadoPunto, EstadoVacio, Inactivo, MenuAcciones, Pagina, Pestanas, Ruta,
 } from '../../../../shared/ui/ui';
 import { tokens } from '../../../../shared/theme/theme';
+import { SelectorArchivoVideo, VideoCloudflare } from '../../components/VideoCloudflare';
+import { CampoImagen } from '../../components/CampoImagen';
+import { subirImagen } from '../../api/ImagenApi';
+import type { IEstadoVideo } from '../../api/VideoApi';
 
 interface Props {
     idCurso     : string;
@@ -26,25 +32,39 @@ interface FormSeccion {
     idSeccion  : string | null;
     titulo     : string;
     descripcion: string;
+    video      : string;
     orden      : number | '';
 }
+
+type CampoSeccion = 'titulo' | 'video' | 'orden';
+
+
 
 // Hoy el backend responde 500 en validación / duplicado de Secciones: se valida en cliente y se muestra un mensaje genérico.
 const ERROR_GENERICO = 'No se pudo guardar la sección. Revisa que el título no se repita e inténtalo nuevamente.';
 
 /** Formulario vacío con la siguiente posición disponible. */
-const formNuevo = (lista: ISeccion[]): FormSeccion => ({ idSeccion: null, titulo: '', descripcion: '', orden: siguienteOrden(lista) });
+const formNuevo = (lista: ISeccion[]): FormSeccion => ({ idSeccion: null, titulo: '', descripcion: '', video: '', orden: siguienteOrden(lista) });
 
 export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onListado, onDatos }: Props) => {
     const [curso, setCurso] = useState<ICursoDetalle | null>(null);
     const [secciones, setSecciones] = useState<ISeccion[]>([]);
-    const [form, setForm] = useState<FormSeccion>({ idSeccion: null, titulo: '', descripcion: '', orden: 1 });
+    const [form, setForm] = useState<FormSeccion>({ idSeccion: null, titulo: '', descripcion: '', video: '', orden: 1 });
     const [aDesactivar, setADesactivar] = useState<ISeccion | null>(null);
     const [cargando, setCargando] = useState(true);
     const [guardando, setGuardando] = useState(false);
-    const [errores, setErrores] = useState<ErroresCampo<'titulo' | 'orden'>>({});
+    const [errores, setErrores] = useState<ErroresCampo<CampoSeccion>>({});
     const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
     const [errorCarga, setErrorCarga] = useState<string | null>(null);
+    const [aviso, setAviso] = useState<string | null>(null);
+    // Video en Cloudflare de la sección en edición (null = consultando o sección nueva).
+    const [videoCF, setVideoCF] = useState<IEstadoVideo | null>(null);
+    const [subiendoVideo, setSubiendoVideo] = useState(false);
+    // MP4 elegido en "Nueva sección": se sube en cuanto la sección se crea.
+    const [archivoNuevo, setArchivoNuevo] = useState<File | null>(null);
+    const [archivoDe, setArchivoDe] = useState<{ idSeccion: string; archivo: File } | null>(null);
+    // Imagen elegida en "Nueva sección": se sube a R2 en cuanto la sección se crea.
+    const [imagenNueva, setImagenNueva] = useState<File | null>(null);
 
     const cargarSecciones = useCallback(async () => {
         const lista = await seccionApi.listar({ idCurso });
@@ -70,35 +90,68 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onL
         return () => { activo = false; };
     }, [idCurso]);
 
-    const reiniciar = (lista = secciones) => { setErrores({}); setErrorGeneral(null); setForm(formNuevo(lista)); };
+    const reiniciar = (lista = secciones) => {
+        setErrores({}); setErrorGeneral(null); setAviso(null); setVideoCF(null); setArchivoNuevo(null); setArchivoDe(null); setImagenNueva(null);
+        setForm(formNuevo(lista));
+    };
 
     const editar = (s: ISeccion) => {
         setErrores({});
         setErrorGeneral(null);
-        setForm({ idSeccion: s.idSeccion, titulo: s.titulo, descripcion: s.descripcion ?? '', orden: s.orden });
+        setAviso(null);
+        if (s.idSeccion !== form.idSeccion) setVideoCF(null);
+        setForm({ idSeccion: s.idSeccion, titulo: s.titulo, descripcion: s.descripcion ?? '', video: s.video ?? '', orden: s.orden });
     };
 
     const guardar = async (e: FormEvent) => {
         e.preventDefault();
         const titulo = form.titulo.trim();
         const orden = Number(form.orden);
-        const errs: ErroresCampo<'titulo' | 'orden'> = {};
+        const video = opcional(form.video);
+        const errs: ErroresCampo<CampoSeccion> = {};
         if (!titulo) errs.titulo = 'Escribe el título de la sección.';
         else if (secciones.some((s) => s.idSeccion !== form.idSeccion && s.titulo.trim().toLowerCase() === titulo.toLowerCase())) {
             errs.titulo = 'Ya existe una sección con ese título en este curso.';
         }
+        if (video && !esUrlValida(video)) errs.video = 'Pega una URL completa que empiece con https://';
         if (form.orden === '' || !Number.isInteger(orden) || orden < 1) errs.orden = 'Usa un número entero desde 1.';
         setErrores(errs);
         setErrorGeneral(null);
-        if (errs.titulo || errs.orden) return;
+        if (errs.titulo || errs.video || errs.orden) return;
 
         // Al editar se conserva el estado actual (las listadas siempre están activas).
-        const body: ISeccionBody = { idCurso, titulo, descripcion: opcional(form.descripcion), orden, activo: true };
+        // Si se eligió un archivo, la URL manual no se envía: el video lo pone Cloudflare.
+        const archivo = form.idSeccion ? null : archivoNuevo;
+        const body: ISeccionBody = { idCurso, titulo, descripcion: opcional(form.descripcion), video: archivo ? null : video, orden, activo: true };
         setGuardando(true);
         try {
-            if (form.idSeccion) await seccionApi.actualizar(form.idSeccion, body);
-            else await seccionApi.registrar(body);
-            reiniciar(await cargarSecciones());
+            if (form.idSeccion) {
+                await seccionApi.actualizar(form.idSeccion, body);
+                reiniciar(await cargarSecciones());
+            } else {
+                await seccionApi.registrar(body);
+                const lista = await cargarSecciones();
+                // POST no devuelve el registro: se ubica por título (único en el curso) para poder subir su video.
+                const creada = lista.find((x) => x.titulo.trim().toLowerCase() === titulo.toLowerCase());
+                if (creada) {
+                    const imagen = imagenNueva;
+                    editar(creada);
+                    setArchivoNuevo(null);
+                    setImagenNueva(null);
+                    if (archivo) setArchivoDe({ idSeccion: creada.idSeccion, archivo });
+                    setAviso(archivo ? 'Sección creada. Subiendo su video…' : 'Sección creada. Ya puedes subir su imagen y su video.');
+                    if (imagen) {
+                        try {
+                            await subirImagen('seccion', creada.idSeccion, imagen);
+                            await cargarSecciones();
+                        } catch (errImg) {
+                            setErrorGeneral(`La sección se creó, pero no se pudo subir la imagen: ${errImg instanceof Error ? errImg.message : 'inténtalo de nuevo'}`);
+                        }
+                    }
+                } else {
+                    reiniciar(lista);
+                }
+            }
         } catch (err) {
             setErrorGeneral(mensajeError(err, ERROR_GENERICO));
         } finally {
@@ -132,6 +185,13 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onL
         return n ?? <Inactivo />;
     };
     const editando = form.idSeccion !== null;
+    // Con video en Cloudflare, la API ignora el campo `video` del PUT: se gestiona con "Subir video".
+    const videoEnCloudflare = editando && !!videoCF?.tieneVideo;
+
+    const alCambiarVideo = (e: IEstadoVideo) => {
+        setVideoCF(e);
+        if (e.estado === 'LISTO') void cargarSecciones();   // refresca el enlace "Ver video" de la lista
+    };
 
     return (
         <Pagina>
@@ -171,13 +231,24 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onL
                                     bgcolor: form.idSeccion === s.idSeccion ? tokens.rowActive : undefined,
                                 }}>
                                     <Box component="span" sx={{ width: 24, fontSize: 14, fontWeight: 600, color: tokens.text3, flex: 'none' }}>{s.orden}</Box>
+                                    {s.imagenUrl && (
+                                        <Box component="img" src={s.imagenUrl} alt="" loading="lazy"
+                                            sx={{ width: 64, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 1, border: `1px solid ${tokens.border}`, flex: 'none' }} />
+                                    )}
                                     <Box sx={{ flex: 1, minWidth: 0 }}>
                                         <Typography variant="body2" fontWeight={500}>{s.titulo}</Typography>
                                         {s.descripcion && <Typography sx={{ fontSize: 13, color: tokens.text3, mt: 0.25 }}>{s.descripcion}</Typography>}
+                                        {s.video && (
+                                            <Link href={s.video} target="_blank" rel="noopener noreferrer" underline="hover"
+                                                sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, fontSize: 13, mt: 0.5 }}>
+                                                <OndemandVideoOutlined sx={{ fontSize: 16 }} aria-hidden="true" />
+                                                Ver video
+                                            </Link>
+                                        )}
                                     </Box>
                                     <Box sx={{ display: 'flex', whiteSpace: 'nowrap' }}>
-                                        <Button onClick={() => editar(s)}>Editar</Button>
-                                        <MenuAcciones acciones={[{ label: 'Desactivar sección', onClick: () => setADesactivar(s), peligro: true }]} />
+                                        <Button onClick={() => editar(s)} disabled={subiendoVideo}>Editar</Button>
+                                        {!subiendoVideo && <MenuAcciones acciones={[{ label: 'Desactivar sección', onClick: () => setADesactivar(s), peligro: true }]} />}
                                     </Box>
                                 </Box>
                             ))}
@@ -195,16 +266,41 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onL
                     <CampoTexto label="Descripción" opcional value={form.descripcion}
                         onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
                         multiline minRows={3} slotProps={{ htmlInput: { maxLength: 500 } }} ayuda={`${form.descripcion.length}/500 caracteres`} />
+                    {!editando && (
+                        <CampoImagen label="Imagen de la sección" tipo="seccion" id={null} url={null}
+                            pendiente={imagenNueva} onPendiente={setImagenNueva} />
+                    )}
+                    {!editando && (
+                        <SelectorArchivoVideo label="Video de la sección" archivo={archivoNuevo} onCambio={setArchivoNuevo} />
+                    )}
+                    {!videoEnCloudflare && !archivoNuevo && (
+                        <CampoTexto label="URL del video" opcional type="url" value={form.video} error={errores.video}
+                            onChange={(e) => { setForm({ ...form, video: e.target.value }); setErrores({ ...errores, video: undefined }); }}
+                            placeholder="https://…" slotProps={{ htmlInput: { maxLength: 500 } }}
+                            ayuda={editando ? 'Pega una URL o sube el archivo más abajo.' : 'O, si el video ya está en internet, pega su URL.'} />
+                    )}
                     <CampoTexto label="Posición" type="number" value={form.orden} error={errores.orden}
                         onChange={(e) => { setForm({ ...form, orden: e.target.value === '' ? '' : Number(e.target.value) }); setErrores({ ...errores, orden: undefined }); }}
                         slotProps={{ htmlInput: { min: 1 } }} campoSx={{ maxWidth: 140 }} />
                     {errorGeneral && <Alert severity="error">{errorGeneral}</Alert>}
+                    {aviso && <Alert severity="success" onClose={() => setAviso(null)}>{aviso}</Alert>}
                     <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
-                        {editando && <Button variant="outlined" onClick={() => reiniciar()} disabled={guardando}>Cancelar</Button>}
+                        {editando && <Button variant="outlined" onClick={() => reiniciar()} disabled={guardando || subiendoVideo}>Cancelar</Button>}
                         <Button type="submit" variant="contained" disabled={guardando}>
                             {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Agregar sección'}
                         </Button>
                     </Box>
+
+                    {editando && (
+                        <Box sx={{ borderTop: `1px solid ${tokens.border}`, pt: 2.5, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                            <CampoImagen key={`img-${form.idSeccion}`} label="Imagen de la sección" tipo="seccion" id={form.idSeccion}
+                                url={secciones.find((x) => x.idSeccion === form.idSeccion)?.imagenUrl ?? null}
+                                onSubida={() => void cargarSecciones()} />
+                            <VideoCloudflare key={form.idSeccion} tipo="seccion" id={form.idSeccion!} label="Video de la sección"
+                                onCambio={alCambiarVideo} onOcupado={setSubiendoVideo}
+                                archivoInicial={archivoDe?.idSeccion === form.idSeccion ? archivoDe.archivo : null} />
+                        </Box>
+                    )}
                 </Paper>
             </Box>
 
@@ -215,8 +311,9 @@ export const CursoSecciones = ({ idCurso, categorias, niveles, instructores, onL
                 onCerrar={() => setADesactivar(null)}
                 onConfirmar={async () => {
                     const s = aDesactivar!;
+                    // Se reenvían los campos del body para no borrar ninguno (imagenUrl no va: es de solo lectura).
                     await seccionApi.actualizar(s.idSeccion, {
-                        idCurso: s.idCurso, titulo: s.titulo, descripcion: s.descripcion, orden: s.orden, activo: false,
+                        idCurso: s.idCurso, titulo: s.titulo, descripcion: s.descripcion, video: s.video, orden: s.orden, activo: false,
                     });
                     const lista = await cargarSecciones();
                     if (form.idSeccion === s.idSeccion) reiniciar(lista);

@@ -254,7 +254,7 @@ Tabla `mky_curso`. Depende de **Categorías**, **Niveles de curso** e **Instruct
 | `descripcionCorta` | string? | Opcional, máx. 300 |
 | `descripcion` | string? | Opcional, sin límite (textarea / editor) |
 | `imagenUrl` | string? | Opcional, máx. 500 |
-| `videoPromoUrl` | string? | Opcional, máx. 500 |
+| `videoPromoUrl` | string? | Opcional, máx. 500. Si el video promo se subió a Cloudflare, se ignora en el PUT (ver `API_VIDEOS_FRONT.md`) |
 | `duracionTotalMin` | int | Obligatorio, ≥ 0 (por defecto 0) |
 | `publicado` | bool | Obligatorio |
 | `activo` | bool | Obligatorio |
@@ -279,10 +279,10 @@ Tabla `mky_seccion`. Es un detalle de **Cursos** (se gestiona dentro de un curso
 
 **Registrar / Actualizar (body):**
 ```json
-{ "idCurso": "uuid", "titulo": "Introducción", "descripcion": "…", "orden": 1, "activo": true }
+{ "idCurso": "uuid", "titulo": "Introducción", "descripcion": "…", "video": "https://…", "orden": 1, "activo": true }
 ```
 
-**Listar:** `[{ "idSeccion", "idCurso", "titulo", "descripcion", "orden", "activo" }]`.
+**Listar:** `[{ "idSeccion", "idCurso", "titulo", "descripcion", "video", "orden", "activo" }]`.
 **Obtener por id:** igual, sin `idSeccion`.
 
 | Campo | Tipo | Reglas |
@@ -290,6 +290,7 @@ Tabla `mky_seccion`. Es un detalle de **Cursos** (se gestiona dentro de un curso
 | `idCurso` | uuid | Obligatorio |
 | `titulo` | string | Obligatorio, máx. 100. Único (sin distinguir mayúsculas) |
 | `descripcion` | string? | Opcional, máx. 500 |
+| `video` | string? | Opcional, máx. 500. Si el video se subió a Cloudflare, se ignora en el PUT (ver `API_VIDEOS_FRONT.md`) |
 | `orden` | int | Obligatorio, > 0 |
 | `activo` | bool | Obligatorio |
 

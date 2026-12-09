@@ -7,6 +7,7 @@ import { theme } from './shared/theme/theme'
 import DrawerDemo from './pages/main/drawer_demo/DrawerDemo.tsx'
 import { ErrorBoundary } from './shared/ErrorBoundary.tsx'
 import { LoginPage } from './pages/Seguridad/Auth/Pages/LoginPage.tsx'
+import Alumno from './pages/Alumno/Alumno.tsx'
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
@@ -28,6 +29,11 @@ function App() {
               ? <Navigate to="/" replace />
               : <LoginPage onLoginSuccess={() => setIsAuthenticated(true)} />
           }
+        />
+        {/* Módulo Alumno: usa GET /api/alumno/mis-cursos, requiere sesión. */}
+        <Route
+          path="/alumno/*"
+          element={isAuthenticated ? <Alumno /> : <Navigate to="/login" replace />}
         />
         <Route
           path="/*"

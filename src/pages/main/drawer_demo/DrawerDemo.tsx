@@ -13,6 +13,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import MenuIcon from '@mui/icons-material/Menu';
 import LogoutIcon from '@mui/icons-material/Logout';
+import OndemandVideoIcon from '@mui/icons-material/OndemandVideo';
 
 import { seguridadRoutes, type SeguridadRoute } from '../../../shared/routes/seguridad.routes';
 import { cursoRoutes } from '../../../shared/routes/curso.routes';
@@ -113,6 +114,25 @@ export default function DrawerDemo({ onLogout }: DrawerDemoProps) {
             </List>
           </Box>
         ))}
+
+        {/* Prototipo del módulo Alumno: tiene su propio layout, por eso no es una ruta del menú. */}
+        <Box sx={{ mb: 1.5 }}>
+          <Typography sx={{ fontSize: 12, fontWeight: 500, color: tokens.text3, px: 1.5, py: 1 }}>
+            Alumno
+          </Typography>
+          <ListItemButton
+            onClick={() => navigate('/alumno')}
+            sx={{
+              minHeight: 40, px: 1.5, borderRadius: 2, color: tokens.textMuted,
+              '& .MuiListItemIcon-root': { color: tokens.text3, minWidth: 32 },
+              '&:hover': { bgcolor: tokens.hover, color: tokens.text },
+            }}
+          >
+            <ListItemIcon><OndemandVideoIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary="Vista del alumno" secondary="Prototipo"
+              slotProps={{ primary: { fontSize: 14 }, secondary: { fontSize: 12 } }} />
+          </ListItemButton>
+        </Box>
       </Box>
 
       <Box sx={{ borderTop: `1px solid ${tokens.border}`, pt: 1.5, mt: 1 }}>

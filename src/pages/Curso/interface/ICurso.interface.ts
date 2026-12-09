@@ -98,11 +98,15 @@ export interface ISeccionBody {
     idCurso    : string;
     titulo     : string;
     descripcion: string | null;
+    /** URL del video de la sección (Cloudflare), máx. 500. */
+    video      : string | null;
     orden      : number;
     activo     : boolean;
 }
 export interface ISeccion extends ISeccionBody {
     idSeccion: string;
+    /** Imagen en R2. Solo lectura: se cambia con POST /api/curso/imagenes/seccion (no va en POST/PUT). */
+    imagenUrl: string | null;
 }
 
 // ── Detalle de compra de curso ───────────────────────────────────────────────

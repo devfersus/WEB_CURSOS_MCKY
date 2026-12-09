@@ -39,3 +39,13 @@ export const siguienteOrden = (lista: { orden: number }[]) => lista.reduce((m, x
 export type ErroresCampo<K extends string> = Partial<Record<K, string>>;
 
 export const contarErrores = (e: Record<string, string | undefined>) => Object.values(e).filter(Boolean).length;
+
+/** URL absoluta http(s). Evita guardar textos como "22", que el navegador trataría como una ruta de la propia app. */
+export const esUrlValida = (v: string) => {
+    try {
+        const u = new URL(v);
+        return u.protocol === 'https:' || u.protocol === 'http:';
+    } catch {
+        return false;
+    }
+};
