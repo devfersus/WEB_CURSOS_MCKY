@@ -74,3 +74,4 @@ export default defineConfig([
 
 ```
 # TAREO_CAMPO_WEB
+# WEB_CURSOS_MCKY
