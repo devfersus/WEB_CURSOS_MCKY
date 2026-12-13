@@ -28,9 +28,10 @@ export const createPermisoForm = async (
     _prevState: unknown,
     queryData: FormData
 ): Promise<void> => {
-    const { descripcion } = Object.fromEntries(queryData.entries());
+    const entries        = Object.fromEntries(queryData.entries());
+    const esAdministrador = queryData.get('esAdministrador') === 'true';
     try {
-        await permisoApi.post('/', { descripcion }, {
+        await permisoApi.post('/', { descripcion: entries.descripcion, esAdministrador }, {
             headers: { 'Content-Type': 'application/json' },
         });
     } catch (error) {

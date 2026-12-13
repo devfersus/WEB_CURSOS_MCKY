@@ -1,17 +1,25 @@
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import Box from '@mui/material/Box';
 import LinearProgress from '@mui/material/LinearProgress';
 import TextField from '@mui/material/TextField';
 import Button from '@mui/material/Button';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
 import type { IUsuario } from '../interface/IUsuario.interface';
+import type { IPermisoCombo } from '../../Permiso/interface/IPermiso.interface';
 import { createUsuarioForm } from '../api/getUsuarios.action';
 
 interface Props {
-    onAddUsuario: (usuario: IUsuario) => void;
-    onCancel?   : () => void;
+    permisosCombo: IPermisoCombo[];
+    onAddUsuario : (usuario: IUsuario) => void;
+    onCancel?    : () => void;
 }
 
-export const AddUsuarioForm = ({ onAddUsuario, onCancel }: Props) => {
+export const AddUsuarioForm = ({ permisosCombo, onAddUsuario, onCancel }: Props) => {
+    const [permisoId, setPermisoId] = useState('');
+
     const [_state, formAction, isPending] = useActionState(
         async (prevState: unknown, queryData: FormData) => {
             const usuario = await createUsuarioForm(prevState, queryData);
@@ -31,11 +39,18 @@ export const AddUsuarioForm = ({ onAddUsuario, onCancel }: Props) => {
             <TextField
                 name="codigo"
                 label="Código"
-                required
                 fullWidth
                 autoFocus
                 variant="outlined"
                 inputProps={{ maxLength: 10 }}
+            />
+            <TextField
+                name="dni"
+                label="DNI"
+                required
+                fullWidth
+                variant="outlined"
+                inputProps={{ maxLength: 15 }}
             />
             <TextField
                 name="nombre"
@@ -73,6 +88,21 @@ export const AddUsuarioForm = ({ onAddUsuario, onCancel }: Props) => {
                 fullWidth
                 variant="outlined"
             />
+
+            <FormControl fullWidth variant="outlined">
+                <InputLabel>Permiso</InputLabel>
+                <Select
+                    name="permisoId"
+                    label="Permiso"
+                    value={permisoId}
+                    onChange={(e) => setPermisoId(e.target.value)}
+                >
+                    <MenuItem value=""><em>Sin permiso</em></MenuItem>
+                    {permisosCombo.map((p) => (
+                        <MenuItem key={p.id} value={p.id}>{p.descripcion}</MenuItem>
+                    ))}
+                </Select>
+            </FormControl>
 
             <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
                 <Button type="submit" variant="contained" disabled={isPending}>

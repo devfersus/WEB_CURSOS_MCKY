@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import { type FC, useEffect, useState } from 'react';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -8,6 +8,8 @@ import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
 import AddIcon from '@mui/icons-material/Add';
 import type { IUsuario } from './interface/IUsuario.interface';
+import type { IPermisoCombo } from '../Permiso/interface/IPermiso.interface';
+import { getPermisoCombo } from '../Permiso/api/permisoCombo.action';
 import { useUsuarios } from './hooks/useUsuarios';
 import { UsuarioLista } from './Pages/UsuarioList';
 import { AddUsuarioForm } from './Pages/UsuarioAdd';
@@ -24,6 +26,11 @@ interface Props {
 
 const Usuarios: FC<Props> = ({ getUsuario, permisos }) => {
     const { lista, popupAgregar, popupEditar, onEliminar } = useUsuarios(getUsuario);
+    const [permisosCombo, setPermisosCombo] = useState<IPermisoCombo[]>([]);
+
+    useEffect(() => {
+        getPermisoCombo().then(setPermisosCombo).catch(console.error);
+    }, []);
 
     return (
         <>
@@ -51,6 +58,7 @@ const Usuarios: FC<Props> = ({ getUsuario, permisos }) => {
                     <DialogTitle>Nuevo Usuario</DialogTitle>
                     <DialogContent>
                         <AddUsuarioForm
+                            permisosCombo={permisosCombo}
                             onAddUsuario={popupAgregar.onGuardar}
                             onCancel={popupAgregar.cerrar}
                         />
@@ -71,6 +79,7 @@ const Usuarios: FC<Props> = ({ getUsuario, permisos }) => {
                         {popupEditar.seleccionado && (
                             <UsuarioEdit
                                 usuario={popupEditar.seleccionado}
+                                permisosCombo={permisosCombo}
                                 onActualizar={popupEditar.onGuardar}
                                 onCancel={popupEditar.cerrar}
                             />

@@ -93,6 +93,7 @@ export const CursoLeccion = () => {
 const Leccion = ({ curso, u, disponibles, onIr, onGuardado }: {
     curso: ICursoAlumno; u: UbicacionLeccion; disponibles: UbicacionLeccion[]; onIr: (id: string) => void; onGuardado: () => void;
 }) => {
+    const { alumno } = useAlumno();
     const idx = disponibles.findIndex((x) => x.leccion.id === u.leccion.id);
     const anterior = disponibles[idx - 1];
     const siguiente = disponibles[idx + 1];
@@ -103,7 +104,7 @@ const Leccion = ({ curso, u, disponibles, onIr, onGuardado }: {
 
     return (
         <>
-            <ReproductorStream key={`video-${u.leccion.id}`} idLeccion={u.leccion.id} url={u.leccion.video!} titulo={u.leccion.titulo} onGuardado={onGuardado} />
+            <ReproductorStream key={`video-${u.leccion.id}`} idLeccion={u.leccion.id} url={u.leccion.video!} titulo={u.leccion.titulo} watermarkText={alumno?.nombre ?? undefined} onGuardado={onGuardado} />
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, alignItems: 'flex-start', justifyContent: 'space-between' }}>
                 <Box sx={{ minWidth: 0 }}>

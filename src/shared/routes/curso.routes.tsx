@@ -18,52 +18,56 @@ import type { ICategoriaCurso, ICursosData, INivelCurso } from '../../pages/Curs
 
 export const cursoRoutes: SeguridadRoute[] = [
   {
-    id:      'curso-niveles',
-    path:    '/curso/niveles',
-    label:   'Niveles de curso',
-    icon:    <SignalCellularAltIcon fontSize="small" />,
+    id:          'curso-niveles',
+    path:        '/curso/niveles',
+    label:       'Niveles de curso',
+    icon:        <SignalCellularAltIcon fontSize="small" />,
     ocultarTitulo: true,
-    fetcher: getNivelesCursoAll as () => Promise<unknown>,
-    render:  (p) => (
+    fetcher:     getNivelesCursoAll as () => Promise<unknown>,
+    permisoMenu: { modulo: 'CURSOS', subModulo: 'NIVELES', accion: 'LISTAR' },
+    render: (p) => (
       <Suspense fallback={<ListSkeleton rows={6} cols={5} />}>
         <NivelesCurso getNiveles={p as Promise<INivelCurso[]>} />
       </Suspense>
     ),
   },
   {
-    id:      'curso-categorias',
-    path:    '/curso/categorias',
-    label:   'Categorías',
-    icon:    <LocalOfferIcon fontSize="small" />,
+    id:          'curso-categorias',
+    path:        '/curso/categorias',
+    label:       'Categorías',
+    icon:        <LocalOfferIcon fontSize="small" />,
     ocultarTitulo: true,
-    fetcher: getCategoriasCursoAll as () => Promise<unknown>,
-    render:  (p) => (
+    fetcher:     getCategoriasCursoAll as () => Promise<unknown>,
+    permisoMenu: { modulo: 'CURSOS', subModulo: 'CATEGORIAS', accion: 'LISTAR' },
+    render: (p) => (
       <Suspense fallback={<ListSkeleton rows={6} cols={5} />}>
         <CategoriasCurso getCategorias={p as Promise<ICategoriaCurso[]>} />
       </Suspense>
     ),
   },
   {
-    id:      'curso-instructores',
-    path:    '/curso/instructores',
-    label:   'Instructores',
-    icon:    <CoPresentIcon fontSize="small" />,
+    id:          'curso-instructores',
+    path:        '/curso/instructores',
+    label:       'Instructores',
+    icon:        <CoPresentIcon fontSize="small" />,
     ocultarTitulo: true,
-    fetcher: getInstructoresData as () => Promise<unknown>,
-    render:  (p) => (
+    fetcher:     getInstructoresData as () => Promise<unknown>,
+    permisoMenu: { modulo: 'CURSOS', subModulo: 'INSTRUCTORES', accion: 'LISTAR' },
+    render: (p) => (
       <Suspense fallback={<ListSkeleton rows={6} cols={6} />}>
         <Instructores getInstructores={p as Promise<IInstructoresData>} />
       </Suspense>
     ),
   },
   {
-    id:      'curso-cursos',
-    path:    '/curso/cursos',
-    label:   'Cursos',
-    icon:    <SchoolIcon fontSize="small" />,
+    id:          'curso-cursos',
+    path:        '/curso/cursos',
+    label:       'Cursos',
+    icon:        <SchoolIcon fontSize="small" />,
     ocultarTitulo: true,
-    fetcher: getCursosData as () => Promise<unknown>,
-    render:  (p) => (
+    fetcher:     getCursosData as () => Promise<unknown>,
+    permisoMenu: { modulo: 'CURSOS', subModulo: 'CURSOS', accion: 'LISTAR' },
+    render: (p) => (
       <Suspense fallback={<ListSkeleton rows={6} cols={7} />}>
         <Cursos getCursos={p as Promise<ICursosData>} />
       </Suspense>

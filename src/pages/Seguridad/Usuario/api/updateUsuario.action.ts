@@ -10,13 +10,15 @@ export const updateUsuarioForm = async (
     const activo  = queryData.get('activo') === 'true';
     try {
         const response = await usuarioApi.put('/', {
-            codigo         : entries.codigo,
+            codigo         : entries.codigo || null,
+            dni            : entries.dni,
             nombre         : entries.nombre,
             apellidoPaterno: entries.apellidoPaterno,
             apellidoMaterno: entries.apellidoMaterno,
             email          : entries.email,
             contraseña     : entries.contraseña || undefined,
             activo,
+            permisoId      : entries.permisoId || null,
         }, { params: { id } });
         return response.data;
     } catch (error) {

@@ -5,17 +5,24 @@ import TextField from '@mui/material/TextField';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Checkbox from '@mui/material/Checkbox';
 import Button from '@mui/material/Button';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import Select from '@mui/material/Select';
+import MenuItem from '@mui/material/MenuItem';
 import type { IUsuario } from '../interface/IUsuario.interface';
+import type { IPermisoCombo } from '../../Permiso/interface/IPermiso.interface';
 import { updateUsuarioForm } from '../api/updateUsuario.action';
 
 interface Props {
-    usuario     : IUsuario;
-    onActualizar: (usuario: IUsuario) => void;
-    onCancel?   : () => void;
+    usuario      : IUsuario;
+    permisosCombo: IPermisoCombo[];
+    onActualizar : (usuario: IUsuario) => void;
+    onCancel?    : () => void;
 }
 
-export const UsuarioEdit = ({ usuario, onActualizar, onCancel }: Props) => {
-    const [activo, setActivo] = useState(usuario.activo);
+export const UsuarioEdit = ({ usuario, permisosCombo, onActualizar, onCancel }: Props) => {
+    const [activo,    setActivo]    = useState(usuario.activo);
+    const [permisoId, setPermisoId] = useState(usuario.permisoId ?? '');
 
     const [_state, formAction, isPending] = useActionState(
         async (_prevState: unknown, queryData: FormData) => {
@@ -37,10 +44,18 @@ export const UsuarioEdit = ({ usuario, onActualizar, onCancel }: Props) => {
                 name="codigo"
                 label="Código"
                 defaultValue={usuario.codigo}
-                required
                 fullWidth
                 autoFocus
                 variant="outlined"
+            />
+            <TextField
+                name="dni"
+                label="DNI"
+                defaultValue={usuario.dni}
+                required
+                fullWidth
+                variant="outlined"
+                inputProps={{ maxLength: 15 }}
             />
             <TextField
                 name="nombre"
@@ -82,6 +97,21 @@ export const UsuarioEdit = ({ usuario, onActualizar, onCancel }: Props) => {
                 variant="outlined"
                 helperText="Dejar en blanco para no cambiar"
             />
+
+            <FormControl fullWidth variant="outlined">
+                <InputLabel>Permiso</InputLabel>
+                <Select
+                    name="permisoId"
+                    label="Permiso"
+                    value={permisoId}
+                    onChange={(e) => setPermisoId(e.target.value)}
+                >
+                    <MenuItem value=""><em>Sin permiso</em></MenuItem>
+                    {permisosCombo.map((p) => (
+                        <MenuItem key={p.id} value={p.id}>{p.descripcion}</MenuItem>
+                    ))}
+                </Select>
+            </FormControl>
 
             <input type="hidden" name="activo" value={activo ? 'true' : 'false'} />
             <FormControlLabel

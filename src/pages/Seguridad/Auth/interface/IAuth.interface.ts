@@ -4,5 +4,6 @@ export interface ILoginCredentials {
 }
 
 export interface ILoginResponse {
-  token : string;
+  token     : string;
+  permisoId : string | null;
 }

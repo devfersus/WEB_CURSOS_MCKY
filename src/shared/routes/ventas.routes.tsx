@@ -9,13 +9,14 @@ import type { IDetallesCompraData } from '../../pages/Curso/interface/ICurso.int
 
 export const ventasRoutes: SeguridadRoute[] = [
   {
-    id:      'ventas-detalles-compra',
-    path:    '/ventas/detalles-compra',
-    label:   'Detalles de compra',
-    icon:    <ReceiptLongIcon fontSize="small" />,
+    id:          'ventas-detalles-compra',
+    path:        '/ventas/detalles-compra',
+    label:       'Detalles de compra',
+    icon:        <ReceiptLongIcon fontSize="small" />,
     ocultarTitulo: true,
-    fetcher: getDetallesCompraData as () => Promise<unknown>,
-    render:  (p) => (
+    fetcher:     getDetallesCompraData as () => Promise<unknown>,
+    permisoMenu: { modulo: 'CURSOS', subModulo: 'COMPRAS', accion: 'LISTAR' },
+    render: (p) => (
       <Suspense fallback={<ListSkeleton rows={6} cols={5} />}>
         <DetallesCompra getDetalles={p as Promise<IDetallesCompraData>} />
       </Suspense>

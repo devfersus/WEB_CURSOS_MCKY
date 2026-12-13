@@ -16,7 +16,8 @@ interface Props {
 }
 
 export const PermisoEdit = ({ permiso, onActualizar, onCancel }: Props) => {
-  const [activo, setActivo] = useState(permiso.activo);
+  const [activo,          setActivo]          = useState(permiso.activo);
+  const [esAdministrador, setEsAdministrador] = useState(permiso.esAdministrador);
 
   const [_state, formAction, isPending] = useActionState(
     async (_prevState: unknown, queryData: FormData) => {
@@ -44,7 +45,8 @@ export const PermisoEdit = ({ permiso, onActualizar, onCancel }: Props) => {
         autoFocus
       />
 
-      <input type="hidden" name="activo" value={activo ? 'true' : 'false'} />
+      <input type="hidden" name="activo"          value={activo          ? 'true' : 'false'} />
+      <input type="hidden" name="esAdministrador" value={esAdministrador ? 'true' : 'false'} />
 
       <FormControlLabel
         control={
@@ -55,6 +57,17 @@ export const PermisoEdit = ({ permiso, onActualizar, onCancel }: Props) => {
           />
         }
         label={activo ? 'Activo' : 'Inactivo'}
+      />
+
+      <FormControlLabel
+        control={
+          <Checkbox
+            checked={esAdministrador}
+            onChange={(e) => setEsAdministrador(e.target.checked)}
+            color="warning"
+          />
+        }
+        label="Es Administrador (acceso total)"
       />
 
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>

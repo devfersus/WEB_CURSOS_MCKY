@@ -28,12 +28,14 @@ export const createUsuarioForm = async (
     const entries = Object.fromEntries(queryData.entries());
     try {
         const response = await usuarioApi.post('/', {
-            codigo         : entries.codigo,
+            codigo         : entries.codigo || null,
+            dni            : entries.dni,
             nombre         : entries.nombre,
             apellidoPaterno: entries.apellidoPaterno,
             apellidoMaterno: entries.apellidoMaterno,
             email          : entries.email,
             contraseña     : entries.contraseña,
+            permisoId      : entries.permisoId || null,
         });
         return response.data;
     } catch (error) {

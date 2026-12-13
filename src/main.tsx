@@ -8,6 +8,7 @@ import DrawerDemo from './pages/main/drawer_demo/DrawerDemo.tsx'
 import { ErrorBoundary } from './shared/ErrorBoundary.tsx'
 import { LoginPage } from './pages/Seguridad/Auth/Pages/LoginPage.tsx'
 import Alumno from './pages/Alumno/Alumno.tsx'
+import { AccesoProvider } from './shared/context/AccesoContext.tsx'
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(
@@ -16,6 +17,7 @@ function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('permisoId');
     setIsAuthenticated(false);
   };
 
@@ -33,13 +35,13 @@ function App() {
         {/* Módulo Alumno: usa GET /api/alumno/mis-cursos, requiere sesión. */}
         <Route
           path="/alumno/*"
-          element={isAuthenticated ? <Alumno /> : <Navigate to="/login" replace />}
+          element={isAuthenticated ? <AccesoProvider><Alumno /></AccesoProvider> : <Navigate to="/login" replace />}
         />
         <Route
           path="/*"
           element={
             isAuthenticated
-              ? <DrawerDemo onLogout={handleLogout} />
+              ? <AccesoProvider><DrawerDemo onLogout={handleLogout} /></AccesoProvider>
               : <Navigate to="/login" replace />
           }
         />

@@ -41,6 +41,7 @@ export const UsuarioLista = ({
                         <TableCell>Ap. Paterno</TableCell>
                         <TableCell>Ap. Materno</TableCell>
                         <TableCell>Email</TableCell>
+                        <TableCell>Permiso</TableCell>
                         <TableCell>Activo</TableCell>
                         {(puedeEditar || puedeEliminar) && (
                             <TableCell align="center">Acciones</TableCell>
@@ -55,6 +56,7 @@ export const UsuarioLista = ({
                             <TableCell>{usuario.apellidoPaterno}</TableCell>
                             <TableCell>{usuario.apellidoMaterno}</TableCell>
                             <TableCell>{usuario.email}</TableCell>
+                            <TableCell>{usuario.permisoDescripcion ?? '—'}</TableCell>
                             <TableCell>
                                 <Tooltip title={usuario.activo ? 'Activo' : 'Inactivo'}>
                                     {usuario.activo

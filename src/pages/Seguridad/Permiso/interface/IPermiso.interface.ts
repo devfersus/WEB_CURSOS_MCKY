@@ -1,7 +1,13 @@
 export interface IPermiso {
+    id              : string;
+    descripcion     : string;
+    activo          : boolean;
+    esAdministrador : boolean;
+}
+
+export interface IPermisoCombo {
     id          : string;
     descripcion : string;
-    activo      : boolean;
 }
 
 export interface IPermisoModulo {

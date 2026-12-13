@@ -6,9 +6,15 @@ export const updatePermisoForm = async (
     _prevState: unknown,
     queryData: FormData
 ): Promise<void> => {
-    const { descripcion, activo } = Object.fromEntries(queryData.entries());
+    const entries         = Object.fromEntries(queryData.entries());
+    const activo          = queryData.get('activo')          === 'true';
+    const esAdministrador = queryData.get('esAdministrador') === 'true';
     try {
-        await permisoApi.put(`/${id}`, { descripcion, activo: activo === 'true' }, {
+        await permisoApi.put(`/${id}`, {
+            descripcion: entries.descripcion,
+            activo,
+            esAdministrador,
+        }, {
             headers: { 'Content-Type': 'application/json' },
         });
     } catch (error) {
